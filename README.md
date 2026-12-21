@@ -16,5 +16,5 @@ Browser-based lexical coverage tool (CSV / XLSX / TXT). Files are processed in y
 品詞と固有名詞の判定は自動で、誤りがあります。lemma単位ではKWICで品詞を手動修正できます(再読み込みすると消えます)。
 
 ## 辞書データ / Data credits (data/wordlists.js)
-- lemma: e_lemma.txt, compiled by Yasumasa Someya (染谷泰正), 1998. 研究・教育目的で自由に利用できるリストです。このデータはMITライセンスの対象外です。
+- lemma: Someya, Y. (1998). English Lemma List (ver. 2). Retrieved on December 21st, 2026, from https://www.laurenceanthony.net/software/antconc/
 - flemma: 作者が用意したリストを使用しています。
