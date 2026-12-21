@@ -16,5 +16,5 @@ Browser-based lexical coverage tool (CSV / XLSX / TXT). Files are processed in y
 品詞と固有名詞の判定は自動で、誤りがあります。lemma単位ではKWICで品詞を手動修正できます(再読み込みすると消えます)。
 
 ## 辞書データ / Data credits (data/wordlists.js)
-- lemma: Someya, Y. (1998). English lemma list with no hypenated words. Retrieved on December 21st, 2026, from https://www.laurenceanthony.net/software/antconc/
+- lemma: Someya, Y. (1998). Someya Lemma List (no hyphens). Retrieved on December 21st, 2026, from https://www.laurenceanthony.net/software/antconc/
 - flemma: 作者が用意したリストを使用しています。
