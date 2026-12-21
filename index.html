@@ -18,6 +18,7 @@
 <label>単位 <select id="unit"><option>token</option><option>type</option><option value="lemma">lemma</option><option value="flemma">flemma</option><option value="family">word family</option></select></label>
 <label><input type="checkbox" id="num"> 数字を含める</label><label><input type="checkbox" id="prop" checked> 固有名詞を含める(自動判定)</label>
 <p>除外する語(改行かカンマ区切り)<textarea id="ex"></textarea></p>
+<p>supplementary list(カバー語として扱う語。改行かカンマ区切り)<textarea id="sup"></textarea></p>
 <p>1語として扱う複数語(1行に1つ)<textarea id="mw" placeholder="New York&#10;as well as"></textarea></p>
 <p>グループの手動指定(lemma・flemma・word familyに適用)<textarea id="grp" placeholder="happy: happiness, unhappily"></textarea></p>
 <button id="run">分析する</button> <span id="msg" class="no"></span></section>
