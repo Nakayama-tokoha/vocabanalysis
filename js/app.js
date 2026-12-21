@@ -25,8 +25,9 @@ list.push({name:f.name,get text(){const c=+col.value;return grid().slice(hd.chec
 }catch(x){box.append('読み込めませんでした。このファイルは分析に含まれません。')}}
 if(list.length)files[2]={list};applyLang()};
 function rows(n,all){const r=XLSX.utils.sheet_to_json(files[n].wb.Sheets[$('s'+n).value],{header:1,defval:''});return all||!$('h'+n).checked?r:r.slice(1)}
-const IRR={};('be:am,is,are,was,were,been,being|have:has,had,having|do:does,did,done,doing|go:goes,went,gone|say:said|make:made|take:took,taken|come:came|see:saw,seen|know:knew,known|get:got,gotten|give:gave,given|find:found|think:thought|tell:told|become:became|leave:left|feel:felt|bring:brought|begin:began,begun|keep:kept|hold:held|write:wrote,written|stand:stood|hear:heard|mean:meant|meet:met|run:ran|pay:paid|sit:sat|speak:spoke,spoken|lead:led|read:reads|grow:grew,grown|lose:lost|fall:fell,fallen|send:sent|build:built|understand:understood|draw:drew,drawn|break:broke,broken|spend:spent|buy:bought|teach:taught|catch:caught|choose:chose,chosen|eat:ate,eaten|drive:drove,driven|child:children|man:men|woman:women|person:people|foot:feet|tooth:teeth|mouse:mice|good:better,best|bad:worse,worst').split('|').forEach(x=>{const[b,f]=x.split(':');f.split(',').forEach(w=>IRR[w]=b)});
-let V=new Set(),G={};
+const dict=o=>Object.assign(Object.create(null),o); // constructor などの語で誤動作しない表
+const IRR=dict();('be:am,is,are,was,were,been,being|have:has,had,having|do:does,did,done,doing|go:goes,went,gone|say:said|make:made|take:took,taken|come:came|see:saw,seen|know:knew,known|get:got,gotten|give:gave,given|find:found|think:thought|tell:told|become:became|leave:left|feel:felt|bring:brought|begin:began,begun|keep:kept|hold:held|write:wrote,written|stand:stood|hear:heard|mean:meant|meet:met|run:ran|pay:paid|sit:sat|speak:spoke,spoken|lead:led|read:reads|grow:grew,grown|lose:lost|fall:fell,fallen|send:sent|build:built|understand:understood|draw:drew,drawn|break:broke,broken|spend:spent|buy:bought|teach:taught|catch:caught|choose:chose,chosen|eat:ate,eaten|drive:drove,driven|child:children|man:men|woman:women|person:people|foot:feet|tooth:teeth|mouse:mice|good:better,best|bad:worse,worst').split('|').forEach(x=>{const[b,f]=x.split(':');f.split(',').forEach(w=>IRR[w]=b)});
+let V=new Set(),G=dict();
 function base(w){if(G[w])return G[w];if(IRR[w])return IRR[w];w=w.replace(/'s$/,'');let c=[],m;
 if(m=w.match(/^(.+)ies$/))c=[m[1]+'y',m[1]+'ie'];else if(m=w.match(/^(.+)ied$/))c=[m[1]+'y',m[1]+'ie'];
 else if(m=w.match(/^(.+?)(ing|ed|er|est)$/)){const s=m[1];if(s.length>1){c=[s,s+'e'];if(/(.)\1$/.test(s))c.unshift(s.slice(0,-1))}
@@ -40,12 +41,12 @@ const m=!n&&s.match(/^(.{3,}?)(ability|ibility|ably|ibly|able|ible|ation|ition|t
 if(m){const t=m[1];n=[t,t+'e',t+'y',t.replace(/i$/,'y'),t+'t',t.replace(/(.)\1$/,'$1'),t+'le'].find(x=>x!==s&&x.length>2&&V.has(x))}
 if(!n)break;s=G[n]||base(n)}return s}
 // 代名詞の格変化
-const PRON={me:'i',us:'we',him:'he',her:'she',them:'they',whom:'who'};
-const PFAM={my:'i',mine:'i',myself:'i',our:'we',ours:'we',ourselves:'we',your:'you',yours:'you',yourself:'you',yourselves:'you',his:'he',himself:'he',hers:'she',herself:'she',its:'it',itself:'it',their:'they',theirs:'they',themselves:'they',whose:'who'};
+const PRON=dict({me:'i',us:'we',him:'he',her:'she',them:'they',whom:'who'});
+const PFAM=dict({my:'i',mine:'i',myself:'i',our:'we',ours:'we',ourselves:'we',your:'you',yours:'you',yourself:'you',yourselves:'you',his:'he',himself:'he',hers:'she',herself:'she',its:'it',itself:'it',their:'they',theirs:'they',themselves:'they',whose:'who'});
 Object.assign(PRON,PFAM); // 代名詞はすべて主格にまとめる
 // 語尾を削ってはいけない語
 const KEEP=new Set('i you he she it we they this that these those something anything nothing everything thing during morning evening ceiling king ring sing bring spring string wing sibling pudding hundred indeed naked sacred wicked always perhaps sometimes besides towards afterwards whereas news physics mathematics economics species series yes ours yours hers theirs ourselves yourselves themselves'.split(' '));
-const PL={children:'child',men:'man',women:'woman',people:'person',feet:'foot',teeth:'tooth',mice:'mouse'};
+const PL=dict({children:'child',men:'man',women:'woman',people:'person',feet:'foot',teeth:'tooth',mice:'mouse'});
 function plural(w){w=w.replace(/'s$/,'');if(PL[w])return PL[w];if(KEEP.has(w)||w.length<4||!/[^siu]s$/.test(w))return w;
 if(/ies$/.test(w)){const y=w.slice(0,-3)+'y';return V.has(w.slice(0,-1))&&!V.has(y)?w.slice(0,-1):y}
 if(/(ss|sh|ch|x|zz)es$/.test(w))return w.slice(0,-2);
@@ -55,7 +56,7 @@ function table(src){const map=new Map(),heads=new Set(),verbs=new Set();for(cons
 for(const x of f?f.split(','):[]){if(!map.has(x))map.set(x,[]);map.get(x).push(h);if(/ing$/.test(x))verbs.add(h)}}return{map,heads,verbs}}
 const FL=table(window.LISTS?.a),EL=table(window.LISTS?.e);
 // 品詞ごとの活用形だけをまとめる
-const AUX={};("be:am,is,are,was,were,been,isn't,aren't,wasn't,weren't|have:haven't,hasn't,hadn't|do:don't,doesn't,didn't").split('|').forEach(x=>{const[h,f]=x.split(':');f.split(',').forEach(w=>AUX[w]=h)});
+const AUX=dict();("be:am,is,are,was,were,been,isn't,aren't,wasn't,weren't|have:haven't,hasn't,hadn't|do:don't,doesn't,didn't").split('|').forEach(x=>{const[h,f]=x.split(':');f.split(',').forEach(w=>AUX[w]=h)});
 function lemmaOf(w,pos){if(G[w])return G[w];if(AUX[w])return AUX[w];if(PRON[w])return PRON[w];if(KEEP.has(w))return w;
 const c=EL.map.get(w);
 if(pos=='Verb'){if(c)return c.find(h=>h===plural(w))||c.find(h=>EL.verbs.has(h))||c[0];if(EL.heads.has(w))return w;if(IRR[w]&&!PL[w]&&!/^(better|best|worse|worst)$/.test(w))return IRR[w];const p=plural(w);return p!==w?p:/(ing|ed)$/.test(w)?base(w):w}
@@ -69,7 +70,7 @@ if(FL.map.has(w))return FL.map.get(w)[0];if(FL.heads.has(w))return w;
 if(pos=='Adjective'||pos=='Adverb'){const l=lemmaOf(w,pos);if(l!==w)return l}
 const p=plural(w);if(KEEP.has(p))return p;return IRR[p]||(/(ing|ed)$/.test(p)?base(p):p)}
 function expand(w){if($('con').value=='1')return[/'s$/.test(w)&&!/^(it|he|she|that|what|there|here|who|where|how|let)'s$/.test(w)?w.slice(0,-2):w];
-const S={"can't":['can','not'],"won't":['will','not'],"shan't":['shall','not'],"let's":['let','us']};if(S[w])return S[w];let m;
+const S=dict({"can't":['can','not'],"won't":['will','not'],"shan't":['shall','not'],"let's":['let','us']});if(S[w])return S[w];let m;
 if(m=w.match(/^(.+)n't$/))return[m[1],'not'];
 if(m=w.match(/^(.+)'(m|re|ve|ll|d)$/))return[m[1],{m:'am',re:'are',ve:'have',ll:'will',d:'would'}[m[2]]];
 if(m=w.match(/^(.+)'s$/))return/^(it|he|she|that|what|there|here|who|where|how)$/.test(m[1])?[m[1],'is']:[m[1]];return[w]}
@@ -89,7 +90,7 @@ L=L.filter(x=>x.w);
 let text='';const docs=files[2].list.map(f=>{if(text)text+='\n.\n';const a=text.length;text+=f.text;return{name:f.name,a,b:text.length}});
 const phr=[...$('mw').value.split('\n'),...L.map(x=>x.w)].map(x=>low(x).split(/\s+/)).filter(x=>x.length>1).sort((a,b)=>b.length-a.length);
 const ex=new Set($('ex').value.split(/[,\n]+/).map(low).filter(Boolean));
-G={};$('grp').value.split('\n').forEach(l=>{const[h,m]=l.split(/[:：]/);if(m)[h,...m.split(/[,、]/)].forEach(x=>G[low(x)]=low(h))});
+G=dict();$('grp').value.split('\n').forEach(l=>{const[h,m]=l.split(/[:：]/);if(m)[h,...m.split(/[,、]/)].forEach(x=>G[low(x)]=low(h))});
 let T=tokens(text,phr);const LT=L.flatMap(x=>(x.w.includes(' ')?[x.w]:expand(x.w)).map(w=>({...x,w})));
 V=new Set([...LT,...T].map(x=>x.w));
 const prop=$('prop').checked;if(unit=='lemma'||unit=='flemma'||!prop){T.k=0;tag(text,T)}
@@ -110,7 +111,7 @@ const U=[...M.values()].sort((a,b)=>b.n-a.n||a.key.localeCompare(b.key));
 for(const u of U)if(u.cov){const b=bands.get(u.band);b.tok+=u.n;b.u++;b.hit.add(u.k)}
 const groups=names.map((name,i)=>{const m=new Map(),get=v=>{v=v||'-';if(!m.has(v))m.set(v,{v,keys:new Set(),hit:new Set(),tok:0,u:0});return m.get(v)};
 for(const[k,a]of list)a.forEach(e=>get(e.v?.[i]).keys.add(k));for(const u of U)if(u.cov){const x=get(u.v[i]);x.tok+=u.n;x.u++;x.hit.add(u.k)}return{name,rows:[...m.values()]}});
-docs.forEach((d,i)=>{d.N=0;d.ct=0;d.freq=new Map();d.band={};d.col=names.map(()=>({}))});
+docs.forEach((d,i)=>{d.N=0;d.ct=0;d.freq=new Map();d.band=dict();d.col=names.map(()=>dict())});
 for(const u of U)for(const h of u.hits){const d=docs.findIndex(x=>h.a>=x.a&&h.a<x.b),x=docs[d];h.d=d;x.N++;x.freq.set(u,(x.freq.get(u)||0)+1);
 if(u.cov){x.ct++;x.band[u.band]=(x.band[u.band]||0)+1;names.forEach((_,i)=>{const v=u.v[i]||'-';x.col[i][v]=(x.col[i][v]||0)+1})}}
 for(const d of docs){d.U=d.freq.size;d.cu=[...d.freq.keys()].filter(u=>u.cov).length}

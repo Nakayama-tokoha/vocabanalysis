@@ -63,7 +63,7 @@ token率|Token %
 設定が変わりました。「分析する」をもう一度押してください。|Settings changed. Press Analyze again.`.split('\n').map(l=>l.split('|')));
 function applyLang(){const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){if(n.parentNode.closest('script,#kwic'))continue;
 if(n._out!==n.data)n._ja=n.data;const k=n._ja.trim();let o=n._ja;
-if(LANG=='en'){if(EN[k])o=o.replace(k,EN[k]);else o=o.replace('単位のカヴァレッジ',' coverage').replace('token基準では','by tokens:').replace('件','hits').replace('語形:','forms: ')}
+if(LANG=='en'){if(Object.hasOwn(EN,k))o=o.replace(k,EN[k]);else o=o.replace('単位のカヴァレッジ',' coverage').replace('token基準では','by tokens:').replace('件','hits').replace('語形:','forms: ')}
 n._out=o;if(n.data!==o)n.data=o}
 document.getElementById('lang').textContent=LANG=='ja'?'English':'日本語';document.documentElement.lang=LANG}
 
