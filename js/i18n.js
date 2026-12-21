@@ -10,6 +10,7 @@ const EN=Object.fromEntries(`複数ファイルはまとめて選択してくだ
 ファイル別のバンドtoken率|Token % by band for each file
 バンド別(全体)|By band (all files)
 ファイル別の結果|Results by file
+supplementary list(カバー語として扱う語。改行かカンマ区切り)|Supplementary list (counted as covered; comma or newline)
 語彙カヴァレッジ分析|Vocabulary Coverage Analyzer
 設定|Settings
 分析結果|Results

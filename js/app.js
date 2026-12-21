@@ -77,13 +77,8 @@ if(m=w.match(/^(.+)'s$/))return/^(it|he|she|that|what|there|here|who|where|how)$
 function tokens(text,phr){const raw=[...text.matchAll(/\d+(?:[.,]\d+)*(?:st|nd|rd|th|s)?(?![A-Za-z])|[A-Za-z]+(?:['’\-][A-Za-z]+)*/g)],out=[];
 for(let i=0;i<raw.length;i++){let hit=null;for(const p of phr){if(p.every((x,j)=>raw[i+j]&&low(raw[i+j][0])==x&&(!j||/^\s+$/.test(text.slice(raw[i+j-1].index+raw[i+j-1][0].length,raw[i+j].index))))){hit=p;break}}
 const a=raw[i].index;if(hit){i+=hit.length-1;out.push({w:hit.join(' '),a,b:raw[i].index+raw[i][0].length})}else for(const w of expand(low(raw[i][0])))out.push({w,a,b:a+raw[i][0].length})}return out}
-function tag(text,T){let i=0;for(const s of text.match(/[^.!?\n]+[.!?\n]*/g)||[]){const end=i+s.length;let terms=[];
-if(typeof window.nlp==='function'){
-try{const parsed=window.nlp(s).json();const sentences=Array.isArray(parsed)?parsed:[parsed];
-terms=sentences.flatMap(x=>Array.isArray(x?.terms)?x.terms:[]).filter(x=>x&&typeof x.text==='string'&&Array.isArray(x.tags));
-}catch(err){console.warn('品詞解析をスキップしました',err);}
-}let p=0;i=end;
-for(;T.k<T.length&&T[T.k].a<end;T.k++){const t=T[T.k];for(let j=p;j<p+6&&j<terms.length;j++){const x=terms[j];if(low(String(x.implicit||x.text))==t.w||low(x.text)==t.w){const g=x.tags;t.pn=g.some(y=>/^(ProperNoun|Person|Place|Organization)$/.test(y));t.pos=['Pronoun','Determiner','Preposition','Conjunction','Adverb','Adjective','Verb','Noun'].find(y=>g.includes(y))||'Other';if(g.includes('Gerund'))t.pos='Verb';p=j+1;break}}}}
+function tag(text,T){let i=0;for(const s of text.match(/[^.!?\n]+[.!?\n]*/g)||[]){const end=i+s.length;const terms=window.nlp?nlp(s).json().flatMap(x=>x.terms):[];let p=0;i=end;
+for(;T.k<T.length&&T[T.k].a<end;T.k++){const t=T[T.k];for(let j=p;j<p+6&&j<terms.length;j++){const x=terms[j];if(low(x.implicit||x.text)==t.w||low(x.text)==t.w){const g=x.tags;t.pn=g.some(y=>/^(ProperNoun|Person|Place|Organization)$/.test(y));t.pos=['Pronoun','Determiner','Preposition','Conjunction','Adverb','Adjective','Verb','Noun'].find(y=>g.includes(y))||'Other';if(g.includes('Gerund'))t.pos='Verb';p=j+1;break}}}}
 refinePOS(T,text)}
 function P(s){const m=low(s);return/^v|動/.test(m)?'Verb':/^n|名/.test(m)?'Noun':/^(adj|a$|j)|形/.test(m)?'Adjective':/^(adv|r$)|副/.test(m)?'Adverb':''}
 function analyze(){if(!files[1]||!files[2])throw'コーパス1と2の両方を選んでください。';
@@ -92,6 +87,10 @@ const names=A.map(c=>$('c1').options[[...$('c1').options].findIndex(o=>+o.value=
 if(files[1].wb){const c=+$('c1').value,p=+$('p1').value;L=rows(1).map((r,i)=>({v:A.map(c=>String(r[c]??'').trim()),w:low(String(r[c]??'')),pos:p<0?'':P(String(r[p])),rank:i+1}))}
 else L=files[1].text.split(/[\r\n,;\t]+/).filter(x=>x.trim()).map((x,i)=>({w:low(x),rank:i+1}));
 L=L.filter(x=>x.w);
+// supplementary list: 分母に残したまま、カバー語として数える(コーパス1にある語はコーパス1を優先)
+const SL='supplementary list',extra=$('sup').value.split(/[,、\n]+/).map(low).filter(Boolean);
+const SUP=new Set(extra.flatMap(w=>w.includes(' ')?[w]:expand(w)));
+extra.forEach(w=>L.push({w,sup:true,v:A.map(()=>SL)}));
 let text='';const docs=files[2].list.map(f=>{if(text)text+='\n.\n';const a=text.length;text+=f.text;return{name:f.name,a,b:text.length}});
 const phr=[...$('mw').value.split('\n'),...L.map(x=>x.w)].map(x=>low(x).split(/\s+/)).filter(x=>x.length>1).sort((a,b)=>b.length-a.length);
 const ex=new Set($('ex').value.split(/[,\n]+/).map(low).filter(Boolean));
@@ -100,14 +99,14 @@ let T=tokens(text,phr);const LT=L.flatMap(x=>(x.w.includes(' ')?[x.w]:expand(x.w
 V=new Set([...LT,...T].map(x=>x.w));
 const prop=$('prop').checked;if(unit=='lemma'||unit=='flemma'||!prop){T.k=0;tag(text,T)}
 T.forEach(t=>{if(OV[t.a])t.pos=OV[t.a]});
-if(!$('num').checked)T=T.filter(t=>!/^\d/.test(t.w));
-let PN=[];if(!prop){const S=properNouns(T,text);PN=[...S];T=T.filter(t=>!S.has(t.w))}
+if(!$('num').checked)T=T.filter(t=>!/^\d/.test(t.w)||SUP.has(t.w));
+let PN=[];if(!prop){const S=properNouns(T,text);SUP.forEach(w=>S.delete(w));PN=[...S];T=T.filter(t=>!S.has(t.w))}
 T=T.filter(t=>!ex.has(t.w));
 const stem=(w,pos)=>unit=='family'?(PRON[w]||PFAM[w]||(KEEP.has(w)?w:family(FL.map.get(w)?.[0]||w))):unit=='lemma'?lemmaOf(w,pos):unit=='flemma'?flemmaOf(w,pos):w;
 const band=rank=>{const c=$('bands').value.split('\n').map(l=>l.match(/(\d+)\s*[-~〜～–]\s*(\d+)\s*[:：]?\s*(.*)/)).filter(Boolean);
 if(c.length){const m=c.find(m=>rank>=+m[1]&&rank<=+m[2]);return m?{o:+m[1],n:m[3]||m[1]+'-'+m[2]}:{o:1e9,n:'範囲外'}}
 const s=+$('size').value;if(s<1)return{o:0,n:'全体'};const n=Math.ceil(rank/s);return{o:n,n:$('name').value.replace('{n}',n)}};
-const list=new Map(),bands=new Map();for(const x of LT){const k=stem(x.w,x.pos),b=band(x.rank);if(!list.has(k))list.set(k,[]);list.get(k).push({pos:x.pos,b,v:x.v});
+const list=new Map(),bands=new Map();for(const x of LT){const k=stem(x.w,x.pos),b=x.sup?{o:2e9,n:SL}:band(x.rank);if(!list.has(k))list.set(k,[]);list.get(k).push({pos:x.pos,b,v:x.v});
 if(!bands.has(b.n))bands.set(b.n,{...b,keys:new Set(),hit:new Set(),tok:0,u:0})}
 for(const[k,a]of list){a.sort((x,y)=>x.b.o-y.b.o);a.forEach(e=>bands.get(e.b.n).keys.add(k))}
 const M=new Map();for(const t of T){if(PRON[t.w]||PFAM[t.w])t.pos='Pronoun';const k=stem(t.w,t.pos),key=unit=='lemma'?k+'|'+(t.pos||'Other'):k;let u=M.get(key);
@@ -140,7 +139,7 @@ function fileTables(){const{bands,groups}=R;return`<section><h2>ファイル別�
 +groups.map((g,i)=>matrix(`ファイル別のtoken率:${esc(g.name)}`,g.rows.map(x=>x.v),(d,k)=>d.col[i][k],k=>g.rows.find(x=>x.v==k).tok)).join('')}
 function tab(r){$('set').hidden=r;$('res').hidden=!r;$('t1').className=r?'':'on';$('t2').className=r?'on':''}
 $('t1').onclick=()=>tab(false);$('t2').onclick=()=>tab(true);$('q').oninput=()=>{freq();applyLang()};
-$('run').onclick=()=>{$('msg').textContent='分析中…';setTimeout(()=>{try{analyze();freq();result();$('kw').hidden=true;tab(true);setTimeout(applyLang);$('msg').textContent=$('unit').value=='lemma'&&!window.nlp?'品詞解析を読み込めず、品詞は区別していません。':''}catch(e){console.error('Coverage Analysis:',e);$('msg').textContent=typeof e=='string'?e:'分析できませんでした:'+e.message}},30)};
+$('run').onclick=()=>{$('msg').textContent='分析中…';setTimeout(()=>{try{analyze();freq();result();$('kw').hidden=true;tab(true);setTimeout(applyLang);$('msg').textContent=$('unit').value=='lemma'&&!window.nlp?'品詞解析を読み込めず、品詞は区別していません。':''}catch(e){$('msg').textContent=typeof e=='string'?e:'分析できませんでした:'+e.message}},30)};
 $('set').addEventListener('change',()=>{if(R){R=null;freq();$('kw').hidden=true;$('res').innerHTML='<section>設定が変わりました。「分析する」をもう一度押してください。</section>'}});
 $('freq').onclick=e=>{const k=e.target.closest('tr[data-k]')?.dataset.k;if(!k)return;const u=R.M.get(k),t=R.text,c=s=>esc(s.replace(/\s+/g,' '));
 $('kt').textContent=`KWIC: ${u.label}(${u.n}件${u.n>500?'、先頭500件':''}) 語形:${[...u.forms].join(', ')}`;
