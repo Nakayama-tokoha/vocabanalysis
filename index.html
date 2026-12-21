@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>語彙カヴァレッジ分析</title>
+<meta name="claude:search" content="英語文書の語彙がワードリストにどれだけカバーされるかを調べるコーパス分析ツール。CSV・XLSX・TXTを読み込み、頻度表、KWIC、バンド別カバー率を表示して結果を出力できる。Vocabulary coverage profiler.">
+<link rel="stylesheet" href="css/style.css"></head><body>
+<h1>語彙カヴァレッジ分析</h1><p><button id="lang">English</button></p>
+<div class="wrap"><main>
+<p><button id="t1" class="on">設定</button> <button id="t2">分析結果</button></p>
+<div id="set">
+<section><h2>コーパス1:ワードリスト</h2><input type="file" id="f1" accept=".csv,.xlsx,.txt"><div id="o1"></div>
+<p><label>バンドの幅 <input id="size" type="number" min="0" value="500" style="width:90px">語(0で分けない)</label><label>名称 <input id="name" value="Level {n}" style="width:130px"></label></p>
+<details><summary>範囲と名称を個別に指定する</summary><textarea id="bands" placeholder="1-500: 基礎&#10;501-1000: 中級&#10;1001-3000: 上級"></textarea></details>
+<div class="mu">順位はリストの並び順(重複を除く前の行番号)です。</div></section>
+<section><h2>コーパス2:分析対象の文書</h2><input type="file" id="f2" accept=".csv,.xlsx,.txt" multiple><div class="mu">複数ファイルはまとめて選択してください。</div><div id="o2"></div></section>
+<section><h2>数え方</h2>
+<label>縮約形 <select id="con"><option value="1">1語(don’t)</option><option value="2">2語(do + not)</option></select></label>
+<label>単位 <select id="unit"><option>token</option><option>type</option><option value="lemma">lemma</option><option value="lexeme">lexeme</option><option value="family">word family</option></select></label>
+<label><input type="checkbox" id="num"> 数字を含める</label><label><input type="checkbox" id="prop" checked> 固有名詞を含める(自動判定)</label>
+<p>除外する語(改行かカンマ区切り)<textarea id="ex"></textarea></p>
+<p>1語として扱う複数語(1行に1つ)<textarea id="mw" placeholder="New York&#10;as well as"></textarea></p>
+<p>グループの手動指定(lemma・lexeme・word familyに適用)<textarea id="grp" placeholder="happy: happiness, unhappily"></textarea></p>
+<button id="run">分析する</button> <span id="msg" class="no"></span></section>
+</div>
+<div id="res" hidden><section>まだ結果はありません。設定タブで2つのファイルを選び「分析する」を押してください。</section></div>
+<section id="kw" hidden><h2 id="kt"></h2><div class="sc"><table id="kwic"></table></div></section>
+</main>
+<aside><h2>コーパス2の頻度表</h2><input id="q" placeholder="語を検索"> <div class="mu">語をクリックするとKWICを表示します。</div><div class="sc"><table id="freq"></table></div></aside></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/compromise@14.14.4/builds/compromise.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/tagger.js"></script>
+<script src="js/app.js"></script>
+</body></html>
+

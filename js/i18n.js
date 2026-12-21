@@ -1,0 +1,69 @@
+// 画面の日本語→英語。文言を変えたらここも更新する
+let LANG='ja';
+const EN=Object.fromEntries(`複数ファイルはまとめて選択してください。|Select all files at once.
+ファイル|File
+全体|All files
+カバーtoken数|Covered tokens
+カバー単位数|Covered units
+カヴァレッジ|Coverage
+ファイル別と全体|By file and overall
+ファイル別のバンドtoken率|Token % by band for each file
+バンド別(全体)|By band (all files)
+ファイル別の結果|Results by file
+語彙カヴァレッジ分析|Vocabulary Coverage Analyzer
+設定|Settings
+分析結果|Results
+コーパス1:ワードリスト|Corpus 1: word list
+コーパス2:分析対象の文書|Corpus 2: target text
+コーパス2の頻度表|Corpus 2 frequency list
+バンドの幅|Band size
+語(0で分けない)|words (0 = no bands)
+名称|Label
+範囲と名称を個別に指定する|Custom ranges and labels
+順位はリストの並び順(重複を除く前の行番号)です。|Rank is the row order in the list (before removing duplicates).
+数え方|Counting
+縮約形|Contractions
+1語(don’t)|1 word (don’t)
+2語(do + not)|2 words (do + not)
+単位|Unit
+数字を含める|Include numbers
+固有名詞を含める(自動判定)|Include proper nouns (auto-detected)
+除外する語(改行かカンマ区切り)|Words to exclude (comma or newline)
+1語として扱う複数語(1行に1つ)|Multiword units (one per line)
+グループの手動指定(lemma・lexeme・word familyに適用)|Manual groups (lemma, lexeme, word family)
+分析する|Analyze
+シート|Sheet
+1行目は見出し|First row is a header
+語の列|Word column
+品詞の列(任意)|POS column (optional)
+指定しない|None
+すべての列|All columns
+集計したい列(列の値ごとのカバー率)|Columns to break down (coverage per value)
+読み込みました|Loaded
+語をクリックするとKWICを表示します。|Click a word to see its KWIC lines.
+語|Word
+頻度|Freq.
+バンド|Band
+なし|None
+バンド別|By band
+token数|Tokens
+token率|Token %
+累計|Cumulative
+単位数|Units
+単位率|Unit %
+リスト使用率|List used
+未カバー|Not covered
+値|Value
+除外した固有名詞|Excluded proper nouns
+語の出力(CSV)|Export words (CSV)
+カバーされた語|Covered words
+カバーされていない語|Uncovered words
+全語|All words
+まだ結果はありません。設定タブで2つのファイルを選び「分析する」を押してください。|No results yet. Choose both files in Settings and press Analyze.
+設定が変わりました。「分析する」をもう一度押してください。|Settings changed. Press Analyze again.`.split('\n').map(l=>l.split('|')));
+function applyLang(){const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){if(n.parentNode.closest('script,#kwic'))continue;
+if(n._out!==n.data)n._ja=n.data;const k=n._ja.trim();let o=n._ja;
+if(LANG=='en'){if(EN[k])o=o.replace(k,EN[k]);else o=o.replace('単位のカヴァレッジ',' coverage').replace('token基準では','by tokens:').replace('件','hits').replace('語形:','forms: ')}
+n._out=o;if(n.data!==o)n.data=o}
+document.getElementById('lang').textContent=LANG=='ja'?'English':'日本語';document.documentElement.lang=LANG}
+

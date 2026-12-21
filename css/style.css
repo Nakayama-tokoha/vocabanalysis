@@ -1,0 +1,16 @@
+:root{--bg:#f6f8fa;--pn:#fff;--ink:#17263c;--mu:#5d6b80;--ln:#d5dce6;--ac:#0f7a6c;--no:#b4462b;--hi:#ffe79a;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#111a27;--pn:#192536;--ink:#e6ecf4;--mu:#9aa8bd;--ln:#314056;--ac:#4fc3b0;--no:#f08a6c;--hi:#6b5610;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#111a27;--pn:#192536;--ink:#e6ecf4;--mu:#9aa8bd;--ln:#314056;--ac:#4fc3b0;--no:#f08a6c;--hi:#6b5610;color-scheme:dark}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;padding:16px}
+h1{font-size:22px;margin:0 0 12px}h2{font-size:15px;margin:0 0 8px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start}@media(max-width:800px){.wrap{grid-template-columns:1fr}}
+section,aside{background:var(--pn);border:1px solid var(--ln);border-radius:6px;padding:14px;margin-bottom:12px}
+input,select,textarea,button{font:inherit;color:var(--ink);background:var(--pn);border:1px solid var(--ln);border-radius:4px;padding:4px 8px;max-width:100%}
+textarea{width:100%;min-height:64px}button{cursor:pointer}button.on,#run{background:var(--ac);color:var(--pn);border-color:var(--ac)}
+label{display:inline-block;margin:0 12px 6px 0}.mu{color:var(--mu);font-size:12px}
+.sc{overflow:auto;max-height:70vh}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--ln);padding:3px 6px;text-align:right;white-space:nowrap}
+td:first-child,th:first-child{text-align:left}tr[data-k]{cursor:pointer}tr[data-k]:hover{background:var(--bg)}.no{color:var(--no)}
+.big{font-size:40px;font-weight:700;color:var(--ac);font-variant-numeric:tabular-nums}
+.bar{display:flex;height:26px;margin:8px 0;background:var(--no);border-radius:3px;overflow:hidden}.bar i{background:var(--ac);border-right:2px solid var(--pn)}
+#kwic td{font-family:Georgia,serif}#kwic td:nth-child(1){text-align:right}#kwic td:nth-child(2){background:var(--hi);text-align:center}#kwic td:nth-child(3){text-align:left}
