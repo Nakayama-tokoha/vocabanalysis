@@ -30,7 +30,7 @@ const EN=Object.fromEntries(`複数ファイルはまとめて選択してくだ
 固有名詞を含める(自動判定)|Include proper nouns (auto-detected)
 除外する語(改行かカンマ区切り)|Words to exclude (comma or newline)
 1語として扱う複数語(1行に1つ)|Multiword units (one per line)
-グループの手動指定(lemma・lexeme・word familyに適用)|Manual groups (lemma, lexeme, word family)
+グループの手動指定(lemma・flemma・word familyに適用)|Manual groups (lemma, flemma, word family)
 分析する|Analyze
 シート|Sheet
 1行目は見出し|First row is a header

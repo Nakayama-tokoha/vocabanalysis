@@ -14,3 +14,7 @@ Browser-based lexical coverage tool (CSV / XLSX / TXT). Files are processed in y
 - テスト: `npm install && npm test`
 
 品詞と固有名詞の判定は自動で、誤りがあります。lemma単位ではKWICで品詞を手動修正できます(再読み込みすると消えます)。
+
+## 辞書データ / Data credits (data/wordlists.js)
+- lemma: e_lemma.txt, compiled by Yasumasa Someya (染谷泰正), 1998. 研究・教育目的で自由に利用できるリストです。このデータはMITライセンスの対象外です。
+- flemma: 作者が用意したリストを使用しています。

@@ -15,21 +15,23 @@
 <section><h2>コーパス2:分析対象の文書</h2><input type="file" id="f2" accept=".csv,.xlsx,.txt" multiple><div class="mu">複数ファイルはまとめて選択してください。</div><div id="o2"></div></section>
 <section><h2>数え方</h2>
 <label>縮約形 <select id="con"><option value="1">1語(don’t)</option><option value="2">2語(do + not)</option></select></label>
-<label>単位 <select id="unit"><option>token</option><option>type</option><option value="lemma">lemma</option><option value="lexeme">lexeme</option><option value="family">word family</option></select></label>
+<label>単位 <select id="unit"><option>token</option><option>type</option><option value="lemma">lemma</option><option value="flemma">flemma</option><option value="family">word family</option></select></label>
 <label><input type="checkbox" id="num"> 数字を含める</label><label><input type="checkbox" id="prop" checked> 固有名詞を含める(自動判定)</label>
 <p>除外する語(改行かカンマ区切り)<textarea id="ex"></textarea></p>
 <p>1語として扱う複数語(1行に1つ)<textarea id="mw" placeholder="New York&#10;as well as"></textarea></p>
-<p>グループの手動指定(lemma・lexeme・word familyに適用)<textarea id="grp" placeholder="happy: happiness, unhappily"></textarea></p>
+<p>グループの手動指定(lemma・flemma・word familyに適用)<textarea id="grp" placeholder="happy: happiness, unhappily"></textarea></p>
 <button id="run">分析する</button> <span id="msg" class="no"></span></section>
 </div>
 <div id="res" hidden><section>まだ結果はありません。設定タブで2つのファイルを選び「分析する」を押してください。</section></div>
 <section id="kw" hidden><h2 id="kt"></h2><div class="sc"><table id="kwic"></table></div></section>
 </main>
 <aside><h2>コーパス2の頻度表</h2><input id="q" placeholder="語を検索"> <div class="mu">語をクリックするとKWICを表示します。</div><div class="sc"><table id="freq"></table></div></aside></div>
+<p class="mu">Lemma data: e_lemma.txt, compiled by Yasumasa Someya (染谷泰正), 1998. Free to use for research and educational purposes.</p>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/compromise@14.14.4/builds/compromise.js"></script>
 <script src="js/i18n.js"></script>
 <script src="js/tagger.js"></script>
+<script src="data/wordlists.js"></script>
 <script src="js/app.js"></script>
 </body></html>
 

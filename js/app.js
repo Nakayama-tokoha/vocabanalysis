@@ -39,6 +39,35 @@ const p=s.match(/^(un|in|im|il|ir|dis|non|re|mis)-?(.{3,})$/);if(p&&V.has(p[2]))
 const m=!n&&s.match(/^(.{3,}?)(ability|ibility|ably|ibly|able|ible|ation|ition|tion|sion|ion|ment|ness|ance|ence|ity|ive|ous|ful|less|ally|al|ly|er|or|ist|ism|ize|ise|y)$/);
 if(m){const t=m[1];n=[t,t+'e',t+'y',t.replace(/i$/,'y'),t+'t',t.replace(/(.)\1$/,'$1'),t+'le'].find(x=>x!==s&&x.length>2&&V.has(x))}
 if(!n)break;s=G[n]||base(n)}return s}
+// 代名詞の格変化
+const PRON={me:'i',us:'we',him:'he',her:'she',them:'they',whom:'who'};
+const PFAM={my:'i',mine:'i',myself:'i',our:'we',ours:'we',ourselves:'we',your:'you',yours:'you',yourself:'you',yourselves:'you',his:'he',himself:'he',hers:'she',herself:'she',its:'it',itself:'it',their:'they',theirs:'they',themselves:'they',whose:'who'};
+Object.assign(PRON,PFAM); // 代名詞はすべて主格にまとめる
+// 語尾を削ってはいけない語
+const KEEP=new Set('i you he she it we they this that these those something anything nothing everything thing during morning evening ceiling king ring sing bring spring string wing sibling pudding hundred indeed naked sacred wicked always perhaps sometimes besides towards afterwards whereas news physics mathematics economics species series yes ours yours hers theirs ourselves yourselves themselves'.split(' '));
+const PL={children:'child',men:'man',women:'woman',people:'person',feet:'foot',teeth:'tooth',mice:'mouse'};
+function plural(w){w=w.replace(/'s$/,'');if(PL[w])return PL[w];if(KEEP.has(w)||w.length<4||!/[^siu]s$/.test(w))return w;
+if(/ies$/.test(w)){const y=w.slice(0,-3)+'y';return V.has(w.slice(0,-1))&&!V.has(y)?w.slice(0,-1):y}
+if(/(ss|sh|ch|x|zz)es$/.test(w))return w.slice(0,-2);
+if(/oes$/.test(w))return V.has(w.slice(0,-1))?w.slice(0,-1):w.slice(0,-2);return w.slice(0,-1)}
+// 語形→見出し語の表(data/wordlists.js がなければ規則だけで判定)
+function table(src){const map=new Map(),heads=new Set(),verbs=new Set();for(const e of (src||'').split('|')){if(!e)continue;const[h,f]=e.split(':');heads.add(h);
+for(const x of f?f.split(','):[]){if(!map.has(x))map.set(x,[]);map.get(x).push(h);if(/ing$/.test(x))verbs.add(h)}}return{map,heads,verbs}}
+const FL=table(window.LISTS?.a),EL=table(window.LISTS?.e);
+// 品詞ごとの活用形だけをまとめる
+const AUX={};("be:am,is,are,was,were,been,isn't,aren't,wasn't,weren't|have:haven't,hasn't,hadn't|do:don't,doesn't,didn't").split('|').forEach(x=>{const[h,f]=x.split(':');f.split(',').forEach(w=>AUX[w]=h)});
+function lemmaOf(w,pos){if(G[w])return G[w];if(AUX[w])return AUX[w];if(PRON[w])return PRON[w];if(KEEP.has(w))return w;
+const c=EL.map.get(w);
+if(pos=='Verb'){if(c)return c.find(h=>h===plural(w))||c.find(h=>EL.verbs.has(h))||c[0];if(EL.heads.has(w))return w;if(IRR[w]&&!PL[w]&&!/^(better|best|worse|worst)$/.test(w))return IRR[w];const p=plural(w);return p!==w?p:/(ing|ed)$/.test(w)?base(w):w}
+if(pos=='Adjective'||pos=='Adverb'){const c=EL.map.get(w);if(c&&/(er|est)$/.test(w))return c[0];if(/^(better|best|worse|worst)$/.test(w))return IRR[w];if(/(er|est)$/.test(w)){const b=base(w);return V.has(b)?b:w}return w}
+if(pos&&pos!='Noun'&&pos!='Other')return w;
+if(c&&(/(s|a|i)$/.test(w)||PL[w]))return c.find(h=>!EL.verbs.has(h))||c[0];return EL.heads.has(w)?w:plural(w)}
+// 品詞を区別せず活用形をまとめる(meanings → mean)
+function flemmaOf(w,pos){if(G[w])return G[w];if(AUX[w])return AUX[w];if(PRON[w])return PRON[w];if(KEEP.has(w))return w;
+if(IRR[w])return IRR[w]; // be 動詞などの不規則形はリストより優先
+if(FL.map.has(w))return FL.map.get(w)[0];if(FL.heads.has(w))return w;
+if(pos=='Adjective'||pos=='Adverb'){const l=lemmaOf(w,pos);if(l!==w)return l}
+const p=plural(w);if(KEEP.has(p))return p;return IRR[p]||(/(ing|ed)$/.test(p)?base(p):p)}
 function expand(w){if($('con').value=='1')return[/'s$/.test(w)&&!/^(it|he|she|that|what|there|here|who|where|how|let)'s$/.test(w)?w.slice(0,-2):w];
 const S={"can't":['can','not'],"won't":['will','not'],"shan't":['shall','not'],"let's":['let','us']};if(S[w])return S[w];let m;
 if(m=w.match(/^(.+)n't$/))return[m[1],'not'];
@@ -63,19 +92,19 @@ const ex=new Set($('ex').value.split(/[,\n]+/).map(low).filter(Boolean));
 G={};$('grp').value.split('\n').forEach(l=>{const[h,m]=l.split(/[:：]/);if(m)[h,...m.split(/[,、]/)].forEach(x=>G[low(x)]=low(h))});
 let T=tokens(text,phr);const LT=L.flatMap(x=>(x.w.includes(' ')?[x.w]:expand(x.w)).map(w=>({...x,w})));
 V=new Set([...LT,...T].map(x=>x.w));
-const prop=$('prop').checked;if(unit=='lemma'||!prop){T.k=0;tag(text,T)}
+const prop=$('prop').checked;if(unit=='lemma'||unit=='flemma'||!prop){T.k=0;tag(text,T)}
 T.forEach(t=>{if(OV[t.a])t.pos=OV[t.a]});
 if(!$('num').checked)T=T.filter(t=>!/^\d/.test(t.w));
 let PN=[];if(!prop){const S=properNouns(T,text);PN=[...S];T=T.filter(t=>!S.has(t.w))}
 T=T.filter(t=>!ex.has(t.w));
-const stem=w=>unit=='family'?family(w):unit=='lemma'||unit=='lexeme'?base(w):w;
+const stem=(w,pos)=>unit=='family'?(PRON[w]||PFAM[w]||(KEEP.has(w)?w:family(FL.map.get(w)?.[0]||w))):unit=='lemma'?lemmaOf(w,pos):unit=='flemma'?flemmaOf(w,pos):w;
 const band=rank=>{const c=$('bands').value.split('\n').map(l=>l.match(/(\d+)\s*[-~〜～–]\s*(\d+)\s*[:：]?\s*(.*)/)).filter(Boolean);
 if(c.length){const m=c.find(m=>rank>=+m[1]&&rank<=+m[2]);return m?{o:+m[1],n:m[3]||m[1]+'-'+m[2]}:{o:1e9,n:'範囲外'}}
 const s=+$('size').value;if(s<1)return{o:0,n:'全体'};const n=Math.ceil(rank/s);return{o:n,n:$('name').value.replace('{n}',n)}};
-const list=new Map(),bands=new Map();for(const x of LT){const k=stem(x.w),b=band(x.rank);if(!list.has(k))list.set(k,[]);list.get(k).push({pos:x.pos,b,v:x.v});
+const list=new Map(),bands=new Map();for(const x of LT){const k=stem(x.w,x.pos),b=band(x.rank);if(!list.has(k))list.set(k,[]);list.get(k).push({pos:x.pos,b,v:x.v});
 if(!bands.has(b.n))bands.set(b.n,{...b,keys:new Set(),hit:new Set(),tok:0,u:0})}
 for(const[k,a]of list){a.sort((x,y)=>x.b.o-y.b.o);a.forEach(e=>bands.get(e.b.n).keys.add(k))}
-const M=new Map();for(const t of T){const k=stem(t.w),key=unit=='lemma'?k+'|'+(t.pos||'Other'):k;let u=M.get(key);
+const M=new Map();for(const t of T){if(PRON[t.w]||PFAM[t.w])t.pos='Pronoun';const k=stem(t.w,t.pos),key=unit=='lemma'?k+'|'+(t.pos||'Other'):k;let u=M.get(key);
 if(!u){const e=list.get(k)?.find(e=>unit!='lemma'||!e.pos||e.pos==t.pos);u={key,k,label:unit=='lemma'?`${k} (${t.pos||'Other'})`:k,n:0,hits:[],forms:new Set(),band:e?.b.n||'',cov:!!e,v:e?e.v||[]:[]};M.set(key,u)}u.n++;u.forms.add(t.w);u.hits.push(t)}
 const U=[...M.values()].sort((a,b)=>b.n-a.n||a.key.localeCompare(b.key));
 for(const u of U)if(u.cov){const b=bands.get(u.band);b.tok+=u.n;b.u++;b.hit.add(u.k)}
