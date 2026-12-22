@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="css/style.css"></head><body>
 <h1>語彙カヴァレッジ分析</h1><p><button id="lang">English</button></p>
 <div class="wrap"><main>
-<p><button id="t1" class="on">設定</button> <button id="t2">分析結果</button></p>
+<p><button id="t1" class="on">設定</button> <button id="t2">分析結果</button> <button id="t3">判定の確認</button></p>
 <div id="set">
 <section><h2>コーパス1:ワードリスト</h2><input type="file" id="f1" accept=".csv,.xlsx,.txt"><div id="o1"></div>
 <p><label>バンドの幅 <input id="size" type="number" min="0" value="500" style="width:90px">語(0で分けない)</label><label>名称 <input id="name" value="Level {n}" style="width:130px"></label></p>
@@ -24,6 +24,7 @@
 <button id="run">分析する</button> <span id="msg" class="no"></span></section>
 </div>
 <div id="res" hidden><section>まだ結果はありません。設定タブで2つのファイルを選び「分析する」を押してください。</section></div>
+<div id="chk" hidden></div>
 <section id="kw" hidden><h2 id="kt"></h2><div class="sc"><table id="kwic"></table></div></section>
 </main>
 <aside><h2>コーパス2の頻度表</h2><input id="q" placeholder="語を検索"> <div class="mu">語をクリックするとKWICを表示します。</div><div class="sc"><table id="freq"></table></div></aside></div>
