@@ -35,10 +35,10 @@ const hit=c.find(x=>V.has(x));if(hit)return hit;if(/^e[rs]/.test(m[2])||s.length
 return /([bdgmnprt])\1$/.test(s)?s.slice(0,-1):/(at|iz|us|[^aeiou]v|[^aeiou][aiou][^aeiouwxy])$/.test(s)&&s.length<6?s+'e':s}
 else if(/[^siu]s$/.test(w)&&w.length>3)c=[w.slice(0,-1),...(/es$/.test(w)?[w.slice(0,-2)]:[])];
 return c.find(x=>V.has(x))||c[0]||w}
+function sufC(s){const m=s.match(/^(.{3,}?)(ability|ibility|ably|ibly|able|ible|ation|ition|tion|sion|ion|ment|ness|ance|ence|ity|ive|ous|ful|less|ally|al|ly|er|or|ist|ism|ize|ise|y)$/);if(!m)return[];const t=m[1];return[t,t+'e',t+'y',t.replace(/i$/,'y'),t+'t',t.replace(/(.)\1$/,'$1'),t+'le'].filter(x=>x!==s&&x.length>2)}
 function family(w){if(G[w])return G[w];let s=base(w);for(let i=0;i<4;i++){let n=null;
-const p=s.match(/^(un|in|im|il|ir|dis|non|re|mis)-?(.{3,})$/);if(p&&V.has(p[2]))n=p[2];
-const m=!n&&s.match(/^(.{3,}?)(ability|ibility|ably|ibly|able|ible|ation|ition|tion|sion|ion|ment|ness|ance|ence|ity|ive|ous|ful|less|ally|al|ly|er|or|ist|ism|ize|ise|y)$/);
-if(m){const t=m[1];n=[t,t+'e',t+'y',t.replace(/i$/,'y'),t+'t',t.replace(/(.)\1$/,'$1'),t+'le'].find(x=>x!==s&&x.length>2&&V.has(x))}
+const p=s.match(/^(un|in|im|il|ir|dis|non|re|mis)-?(.{3,})$/);if(p)n=V.has(p[2])?p[2]:sufC(p[2]).find(x=>V.has(x));
+if(!n)n=sufC(s).find(x=>V.has(x));
 if(!n)break;s=G[n]||base(n)}return s}
 // 代名詞の格変化
 const PRON=dict({me:'i',us:'we',him:'he',her:'she',them:'they',whom:'who'});
@@ -138,14 +138,28 @@ return`<section><h2>${title}</h2><div class="sc"><table><tr><th>ファイル</th
 function fileTables(){const{bands,groups}=R;return`<section><h2>ファイル別と全体</h2><div class="sc"><table><tr>${HEAD.map(x=>`<th>${x}</th>`).join('')}</tr>${summary().map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div></section>`
 +matrix('ファイル別のバンドtoken率',bands.map(b=>b.n),(d,k)=>d.band[k],k=>bands.find(b=>b.n==k).tok)
 +groups.map((g,i)=>matrix(`ファイル別のtoken率:${esc(g.name)}`,g.rows.map(x=>x.v),(d,k)=>d.col[i][k],k=>g.rows.find(x=>x.v==k).tok)).join('')}
-function tab(r){$('set').hidden=r;$('res').hidden=!r;$('t1').className=r?'':'on';$('t2').className=r?'on':''}
+function tab(r){$('set').hidden=!!r;$('res').hidden=r!==true;$('chk').hidden=r!=='chk';$('t1').className=r?'':'on';$('t2').className=r===true?'on':'';$('t3').className=r==='chk'?'on':''}
+// 判定の確認: どの語形がどの規則・リストでまとめられたか
+function why(w,pos,unit){if(unit=='token'||unit=='type')return'表層形';if(G[w])return'手動指定';
+if(unit!='family'){if(AUX[w])return'助動詞・縮約形の規則'}
+if(PRON[w]||PFAM[w]||DEM[w])return'代名詞・指示詞の規則';if(KEEP.has(w))return'保護語(語尾を削らない)';
+if(unit=='family'){const f=FL.map.get(w)?.[0];return(f?'flemmaリスト':IRR[w]?'不規則変化表':'語尾規則')+(family(f||w)!==(f||base(w))?' + 接辞規則':'')}
+if(unit=='flemma')return IRR[w]?'不規則変化表':FL.map.has(w)?'flemmaリスト':FL.heads.has(w)?'リストの見出し語':'語尾規則';
+if(EL.map.has(w))return'e_lemmaリスト';if(pos=='Noun'||!pos||pos=='Other')return'複数形規則';return IRR[w]?'不規則変化表':'語尾規則'}
+function renderChk(){if(!R){$('chk').innerHTML='';return}const keep=$('chk').querySelector('#only')?.checked??true,q=low($('chk').querySelector('#cq')?.value||'');
+const rows=R.U.filter(u=>(!keep||u.forms.size>1||[...u.forms][0]!==u.k)&&(u.label.includes(q)||[...u.forms].some(f=>f.includes(q)))).slice(0,1000).map(u=>{const cnt={};for(const h of u.hits)cnt[h.w]=(cnt[h.w]||0)+1;const pos=u.hits[0].pos;
+return`<tr><td>${esc(u.label)}</td><td style="white-space:normal">${Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([w,n])=>{const r=why(w,pos,R.unit);return`${esc(w)} (${n}${stemNow(w,pos)!==w?', '+esc(r):''})`}).join('<br>')}</td></tr>`}).join('');
+$('chk').innerHTML=`<section><h2>判定の確認</h2><label><input type="checkbox" id="only" ${keep?'checked':''}> 見出し語に変換された語だけ表示</label> <input id="cq" placeholder="語を検索" value="${esc(q)}"><div class="sc"><table><tr><th>単位</th><th>語形(頻度, 根拠)</th></tr>${rows}</table></div></section>`;applyLang()}
+const stemNow=(w,pos)=>R.unit=='family'?(PRON[w]||PFAM[w]||DEM[w]||(KEEP.has(w)?w:family(FL.map.get(w)?.[0]||w))):R.unit=='lemma'?lemmaOf(w,pos):R.unit=='flemma'?flemmaOf(w,pos):w;
+$('chk').oninput=e=>{if(e.target.id=='cq')renderChk()};$('chk').onchange=e=>{if(e.target.id=='only')renderChk()};
+$('t3').onclick=()=>tab('chk');
 $('t1').onclick=()=>tab(false);$('t2').onclick=()=>tab(true);$('q').oninput=()=>{freq();applyLang()};
-$('run').onclick=()=>{$('msg').textContent='分析中…';setTimeout(()=>{try{analyze();freq();result();$('kw').hidden=true;tab(true);setTimeout(applyLang);$('msg').textContent=$('unit').value=='lemma'&&!window.nlp?'品詞解析を読み込めず、品詞は区別していません。':''}catch(e){$('msg').textContent=typeof e=='string'?e:'分析できませんでした:'+e.message}},30)};
+$('run').onclick=()=>{$('msg').textContent='分析中…';setTimeout(()=>{try{analyze();freq();result();renderChk();$('kw').hidden=true;tab(true);setTimeout(applyLang);$('msg').textContent=$('unit').value=='lemma'&&!window.nlp?'品詞解析を読み込めず、品詞は区別していません。':''}catch(e){$('msg').textContent=typeof e=='string'?e:'分析できませんでした:'+e.message}},30)};
 $('set').addEventListener('change',()=>{if(R){R=null;freq();$('kw').hidden=true;$('res').innerHTML='<section>設定が変わりました。「分析する」をもう一度押してください。</section>'}});
 $('freq').onclick=e=>{const k=e.target.closest('tr[data-k]')?.dataset.k;if(!k)return;const u=R.M.get(k),t=R.text,c=s=>esc(s.replace(/\s+/g,' '));
 $('kt').textContent=`KWIC: ${u.label}(${u.n}件${u.n>500?'、先頭500件':''}) 語形:${[...u.forms].join(', ')}`;
 $('kwic').innerHTML=u.hits.slice(0,500).map(h=>`<tr><td><small>${esc(R.docs[h.d].name)}</small> ${c(t.slice(Math.max(R.docs[h.d].a,h.a-50),h.a))}</td><td>${c(t.slice(h.a,h.b))}</td><td>${c(t.slice(h.b,Math.min(R.docs[h.d].b,h.b+50)))}</td>${R.unit=='lemma'?`<td><select data-a="${h.a}">${['Verb','Noun','Adjective','Adverb','Pronoun','Determiner','Preposition','Conjunction','Other'].map(p=>`<option${p==(h.pos||'Other')?' selected':''}>${p}</option>`).join('')}</select></td>`:''}</tr>`).join('');$('kw').hidden=false;applyLang();$('kw').scrollIntoView()};
-$('kwic').onchange=e=>{const a=e.target.dataset.a;if(a==null)return;OV[a]=e.target.value;analyze();freq();result();$('kw').hidden=true;applyLang()};
+$('kwic').onchange=e=>{const a=e.target.dataset.a;if(a==null)return;OV[a]=e.target.value;analyze();freq();result();renderChk();$('kw').hidden=true;applyLang()};
 $('lang').onclick=()=>{LANG=LANG=='ja'?'en':'ja';applyLang()};
 $('res').onclick=async e=>{const x=e.target.dataset.x;if(x==null)return;
 const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};

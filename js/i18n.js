@@ -11,6 +11,23 @@ const EN=Object.fromEntries(`複数ファイルはまとめて選択してくだ
 バンド別(全体)|By band (all files)
 ファイル別の結果|Results by file
 supplementary list(カバー語として扱う語。改行かカンマ区切り)|Supplementary list (counted as covered; comma or newline)
+判定の確認|Grouping check
+見出し語に変換された語だけ表示|Show only words converted to a headword
+語形(頻度, 根拠)|Forms (freq., rule)
+表層形|Surface form
+手動指定|Manual group
+助動詞・縮約形の規則|Auxiliary / contraction rule
+代名詞・指示詞の規則|Pronoun / demonstrative rule
+保護語(語尾を削らない)|Protected word (no suffix stripping)
+flemmaリスト|flemma list
+不規則変化表|Irregular forms table
+語尾規則|Suffix rule
+語尾規則 + 接辞規則|Suffix rule + affix rule
+flemmaリスト + 接辞規則|flemma list + affix rule
+不規則変化表 + 接辞規則|Irregular forms table + affix rule
+リストの見出し語|List headword
+e_lemmaリスト|e_lemma list
+複数形規則|Plural rule
 語彙カヴァレッジ分析|Vocabulary Coverage Analyzer
 設定|Settings
 分析結果|Results
