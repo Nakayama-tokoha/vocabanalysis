@@ -56,15 +56,16 @@ function table(src){const map=new Map(),heads=new Set(),verbs=new Set();for(cons
 for(const x of f?f.split(','):[]){if(!map.has(x))map.set(x,[]);map.get(x).push(h);if(/ing$/.test(x))verbs.add(h)}}return{map,heads,verbs}}
 const FL=table(window.LISTS?.a),EL=table(window.LISTS?.e);
 // 品詞ごとの活用形だけをまとめる
+const DEM=dict({these:'this',those:'that'}); // 指示詞の複数形
 const AUX=dict();("be:am,is,are,was,were,been,isn't,aren't,wasn't,weren't|have:haven't,hasn't,hadn't|do:don't,doesn't,didn't").split('|').forEach(x=>{const[h,f]=x.split(':');f.split(',').forEach(w=>AUX[w]=h)});
-function lemmaOf(w,pos){if(G[w])return G[w];if(AUX[w])return AUX[w];if(PRON[w])return PRON[w];if(KEEP.has(w))return w;
+function lemmaOf(w,pos){if(G[w])return G[w];if(AUX[w])return AUX[w];if(DEM[w])return DEM[w];if(PRON[w])return PRON[w];if(KEEP.has(w))return w;
 const c=EL.map.get(w);
 if(pos=='Verb'){if(c)return c.find(h=>h===plural(w))||c.find(h=>EL.verbs.has(h))||c[0];if(EL.heads.has(w))return w;if(IRR[w]&&!PL[w]&&!/^(better|best|worse|worst)$/.test(w))return IRR[w];const p=plural(w);return p!==w?p:/(ing|ed)$/.test(w)?base(w):w}
 if(pos=='Adjective'||pos=='Adverb'){const c=EL.map.get(w);if(c&&/(er|est)$/.test(w))return c[0];if(/^(better|best|worse|worst)$/.test(w))return IRR[w];if(/(er|est)$/.test(w)){const b=base(w);return V.has(b)?b:w}return w}
 if(pos&&pos!='Noun'&&pos!='Other')return w;
 if(c&&(/(s|a|i)$/.test(w)||PL[w]))return c.find(h=>!EL.verbs.has(h))||c[0];return EL.heads.has(w)?w:plural(w)}
 // 品詞を区別せず活用形をまとめる(meanings → mean)
-function flemmaOf(w,pos){if(G[w])return G[w];if(AUX[w])return AUX[w];if(PRON[w])return PRON[w];if(KEEP.has(w))return w;
+function flemmaOf(w,pos){if(G[w])return G[w];if(AUX[w])return AUX[w];if(DEM[w])return DEM[w];if(PRON[w])return PRON[w];if(KEEP.has(w))return w;
 if(IRR[w])return IRR[w]; // be 動詞などの不規則形はリストより優先
 if(FL.map.has(w))return FL.map.get(w)[0];if(FL.heads.has(w))return w;
 if(pos=='Adjective'||pos=='Adverb'){const l=lemmaOf(w,pos);if(l!==w)return l}
@@ -102,14 +103,14 @@ T.forEach(t=>{if(OV[t.a])t.pos=OV[t.a]});
 if(!$('num').checked)T=T.filter(t=>!/^\d/.test(t.w)||SUP.has(t.w));
 let PN=[];if(!prop){const S=properNouns(T,text);SUP.forEach(w=>S.delete(w));PN=[...S];T=T.filter(t=>!S.has(t.w))}
 T=T.filter(t=>!ex.has(t.w));
-const stem=(w,pos)=>unit=='family'?(PRON[w]||PFAM[w]||(KEEP.has(w)?w:family(FL.map.get(w)?.[0]||w))):unit=='lemma'?lemmaOf(w,pos):unit=='flemma'?flemmaOf(w,pos):w;
+const stem=(w,pos)=>unit=='family'?(PRON[w]||PFAM[w]||DEM[w]||(KEEP.has(w)?w:family(FL.map.get(w)?.[0]||w))):unit=='lemma'?lemmaOf(w,pos):unit=='flemma'?flemmaOf(w,pos):w;
 const band=rank=>{const c=$('bands').value.split('\n').map(l=>l.match(/(\d+)\s*[-~〜～–]\s*(\d+)\s*[:：]?\s*(.*)/)).filter(Boolean);
 if(c.length){const m=c.find(m=>rank>=+m[1]&&rank<=+m[2]);return m?{o:+m[1],n:m[3]||m[1]+'-'+m[2]}:{o:1e9,n:'範囲外'}}
 const s=+$('size').value;if(s<1)return{o:0,n:'全体'};const n=Math.ceil(rank/s);return{o:n,n:$('name').value.replace('{n}',n)}};
 const list=new Map(),bands=new Map();for(const x of LT){const k=stem(x.w,x.pos),b=x.sup?{o:2e9,n:SL}:band(x.rank);if(!list.has(k))list.set(k,[]);list.get(k).push({pos:x.pos,b,v:x.v});
 if(!bands.has(b.n))bands.set(b.n,{...b,keys:new Set(),hit:new Set(),tok:0,u:0})}
 for(const[k,a]of list){a.sort((x,y)=>x.b.o-y.b.o);a.forEach(e=>bands.get(e.b.n).keys.add(k))}
-const M=new Map();for(const t of T){if(PRON[t.w]||PFAM[t.w])t.pos='Pronoun';const k=stem(t.w,t.pos),key=unit=='lemma'?k+'|'+(t.pos||'Other'):k;let u=M.get(key);
+const M=new Map();for(const t of T){if(PRON[t.w]||PFAM[t.w])t.pos='Pronoun';if(/^(this|these|that|those)$/.test(t.w)&&/^(Pronoun|Determiner)$/.test(t.pos))t.pos='Determiner';const k=stem(t.w,t.pos),key=unit=='lemma'?k+'|'+(t.pos||'Other'):k;let u=M.get(key);
 if(!u){const e=list.get(k)?.find(e=>unit!='lemma'||!e.pos||e.pos==t.pos);u={key,k,label:unit=='lemma'?`${k} (${t.pos||'Other'})`:k,n:0,hits:[],forms:new Set(),band:e?.b.n||'',cov:!!e,v:e?e.v||[]:[]};M.set(key,u)}u.n++;u.forms.add(t.w);u.hits.push(t)}
 const U=[...M.values()].sort((a,b)=>b.n-a.n||a.key.localeCompare(b.key));
 for(const u of U)if(u.cov){const b=bands.get(u.band);b.tok+=u.n;b.u++;b.hit.add(u.k)}
