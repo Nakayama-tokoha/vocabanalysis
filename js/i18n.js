@@ -28,6 +28,7 @@ flemmaリスト + 接辞規則|flemma list + affix rule
 リストの見出し語|List headword
 e_lemmaリスト|e_lemma list
 複数形規則|Plural rule
+区分の列(任意)|Group-by column (optional)
 語彙カヴァレッジ分析|Vocabulary Coverage Analyzer
 設定|Settings
 分析結果|Results

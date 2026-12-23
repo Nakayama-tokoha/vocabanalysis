@@ -1,10 +1,11 @@
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const low=s=>s.toLowerCase().replace(/’/g,"'").trim();
+const dec=b=>{try{return new TextDecoder('utf-8',{fatal:true}).decode(b)}catch(e){return new TextDecoder('windows-1252').decode(b)}}; // UTF-8でなければWindows-1252で読む
 const files={};let R=null,OV={};
 function load(n){$('f'+n).onchange=async e=>{const f=e.target.files[0];if(!f)return;R=null;const o=$('o'+n);
 try{const buf=await f.arrayBuffer();
-if(/\.txt$/i.test(f.name)){files[n]={text:new TextDecoder().decode(buf)};R=null;OV={};o.textContent='読み込みました';applyLang();return}
-const wb=/\.csv$/i.test(f.name)?XLSX.read(new TextDecoder().decode(buf),{type:'string',raw:true}):XLSX.read(buf);
+if(/\.txt$/i.test(f.name)){files[n]={text:dec(buf)};R=null;OV={};o.textContent='読み込みました';applyLang();return}
+const wb=/\.csv$/i.test(f.name)?XLSX.read(dec(buf),{type:'string',raw:true}):XLSX.read(buf);
 files[n]={wb};o.innerHTML=`<label>シート <select id="s${n}">${wb.SheetNames.map(s=>`<option>${esc(s)}</option>`).join('')}</select></label><label><input type="checkbox" id="h${n}" checked> 1行目は見出し</label><label>語の列 <select id="c${n}"></select></label>${n==1?'<label>品詞の列(任意) <select id="p1"></select></label>':''}`;
 const cols=()=>{R=null;OV={};const r=rows(n,true)[0]||[],len=Math.max(0,...rows(n,true).map(x=>x.length));const op=Array.from({length:len},(_,i)=>`<option value="${i}">${esc($('h'+n).checked&&r[i]||'列'+(i+1))}</option>`).join('');
 $('c'+n).innerHTML=(n==2?'<option value="-1">すべての列</option>':'')+op;if(n==1)$('p1').innerHTML='<option value="-1">指定しない</option>'+op};
@@ -14,14 +15,17 @@ load(1);
 $('f2').onchange=async e=>{R=null;OV={};delete files[2];const o=$('o2');o.innerHTML='';const list=[];
 for(const f of e.target.files){const box=document.createElement('p');box.textContent=f.name+' ';o.append(box);
 try{const buf=await f.arrayBuffer();
-if(/\.txt$/i.test(f.name)){list.push({name:f.name,text:new TextDecoder().decode(buf)});continue}
-const wb=/\.csv$/i.test(f.name)?XLSX.read(new TextDecoder().decode(buf),{type:'string',raw:true}):XLSX.read(buf);
-box.insertAdjacentHTML('beforeend',`<label>シート <select>${wb.SheetNames.map(s=>`<option>${esc(s)}</option>`).join('')}</select></label><label><input type="checkbox" checked> 1行目は見出し</label><label>語の列 <select></select></label>`);
-const[sh,col]=box.querySelectorAll('select'),hd=box.querySelector('input');
+if(/\.txt$/i.test(f.name)){list.push({name:f.name,text:dec(buf)});continue}
+const wb=/\.csv$/i.test(f.name)?XLSX.read(dec(buf),{type:'string',raw:true}):XLSX.read(buf);
+box.insertAdjacentHTML('beforeend',`<label>シート <select>${wb.SheetNames.map(s=>`<option>${esc(s)}</option>`).join('')}</select></label><label><input type="checkbox" checked> 1行目は見出し</label><label>語の列 <select></select></label><label>区分の列(任意) <select></select></label>`);
+const[sh,col,grp]=box.querySelectorAll('select'),hd=box.querySelector('input');
 const grid=()=>XLSX.utils.sheet_to_json(wb.Sheets[sh.value],{header:1,defval:''});
-const cols=()=>{const r=grid(),len=Math.max(0,...r.map(x=>x.length));col.innerHTML='<option value="-1">すべての列</option>'+Array.from({length:len},(_,i)=>`<option value="${i}">${esc(hd.checked&&r[0][i]||'列'+(i+1))}</option>`).join('');applyLang()};
+const cols=()=>{const r=grid(),len=Math.max(0,...r.map(x=>x.length));const op=Array.from({length:len},(_,i)=>`<option value="${i}">${esc(hd.checked&&r[0][i]||'列'+(i+1))}</option>`).join('');col.innerHTML='<option value=\"-1\">すべての列</option>'+op;grp.innerHTML='<option value=\"-1\">なし</option>'+op;applyLang()};
 sh.onchange=hd.onchange=cols;cols();
-list.push({name:f.name,get text(){const c=+col.value;return grid().slice(hd.checked?1:0).map(r=>c<0?r.join(' '):r[c]??'').join('\n')}})
+list.push({name:f.name,parts(){const c=+col.value,g=+grp.value,rs=grid().slice(hd.checked?1:0),cell=r=>c<0?r.join(' '):r[c]??'';
+if(g<0)return[{name:f.name,text:rs.map(cell).join('\n')}];
+const m=new Map();for(const r of rs){const v=String(r[g]??'').trim()||'(空)';if(!m.has(v))m.set(v,[]);m.get(v).push(cell(r))}
+return[...m].map(([v,a])=>({name:`${f.name} [${v}]`,text:a.join('\n')}))}})
 }catch(x){box.append('読み込めませんでした。このファイルは分析に含まれません。')}}
 if(list.length)files[2]={list};applyLang()};
 function rows(n,all){const r=XLSX.utils.sheet_to_json(files[n].wb.Sheets[$('s'+n).value],{header:1,defval:''});return all||!$('h'+n).checked?r:r.slice(1)}
@@ -75,9 +79,17 @@ const S=dict({"can't":['can','not'],"won't":['will','not'],"shan't":['shall','no
 if(m=w.match(/^(.+)n't$/))return[m[1],'not'];
 if(m=w.match(/^(.+)'(m|re|ve|ll|d)$/))return[m[1],{m:'am',re:'are',ve:'have',ll:'will',d:'would'}[m[2]]];
 if(m=w.match(/^(.+)'s$/))return/^(it|he|she|that|what|there|here|who|where|how)$/.test(m[1])?[m[1],'is']:[m[1]];return[w]}
-function tokens(text,phr){const raw=[...text.matchAll(/\d+(?:[.,]\d+)*(?:st|nd|rd|th|s)?(?![A-Za-z])|[A-Za-z]+(?:['’\-][A-Za-z]+)*/g)],out=[];
-for(let i=0;i<raw.length;i++){let hit=null;for(const p of phr){if(p.every((x,j)=>raw[i+j]&&low(raw[i+j][0])==x&&(!j||/^\s+$/.test(text.slice(raw[i+j-1].index+raw[i+j-1][0].length,raw[i+j].index))))){hit=p;break}}
-const a=raw[i].index;if(hit){i+=hit.length-1;out.push({w:hit.join(' '),a,b:raw[i].index+raw[i][0].length})}else for(const w of expand(low(raw[i][0])))out.push({w,a,b:a+raw[i][0].length})}return out}
+const TOK=/\d+(?:[.,]\d+)*(?:st|nd|rd|th|s)?(?![A-Za-z])|[A-Za-z]+(?:['’\-][A-Za-z]+)*/g;
+// 全文を配列に溜めず、1語ずつ cb(語, 開始位置, 終了位置) に渡す(大きな文書向け)
+function scan(text,phr,cb){const re=new RegExp(TOK.source,'g'),first=new Set(phr.map(p=>p[0])),EC=new Map();let m;
+while(m=re.exec(text)){const a=m.index,raw=m[0];
+if(first.size){const w0=low(raw);if(first.has(w0)){let hit=null;
+for(const p of phr){if(p[0]!==w0)continue;const r2=new RegExp(TOK.source,'g');r2.lastIndex=a+raw.length;let end=a+raw.length,ok=true;
+for(let j=1;j<p.length&&ok;j++){const n=r2.exec(text);ok=n&&low(n[0])==p[j]&&/^\s+$/.test(text.slice(end,n.index));if(ok)end=n.index+n[0].length}
+if(ok){hit={p,end};break}}
+if(hit){cb(hit.p.join(' '),a,hit.end);re.lastIndex=hit.end;continue}}}
+let ws=EC.get(raw);if(!ws){ws=expand(low(raw));EC.set(raw,ws)}
+for(const w of ws)cb(w,a,a+raw.length)}}
 function tag(text,T){let i=0;for(const s of text.match(/[^.!?\n]+[.!?\n]*/g)||[]){const end=i+s.length;const terms=window.nlp?nlp(s).json().flatMap(x=>x.terms):[];let p=0;i=end;
 for(;T.k<T.length&&T[T.k].a<end;T.k++){const t=T[T.k];for(let j=p;j<p+6&&j<terms.length;j++){const x=terms[j];if(low(x.implicit||x.text)==t.w||low(x.text)==t.w){const g=x.tags;t.pn=g.some(y=>/^(ProperNoun|Person|Place|Organization)$/.test(y));t.pos=['Pronoun','Determiner','Preposition','Conjunction','Adverb','Adjective','Verb','Noun'].find(y=>g.includes(y))||'Other';if(g.includes('Gerund'))t.pos='Verb';p=j+1;break}}}}
 refinePOS(T,text)}
@@ -92,17 +104,27 @@ L=L.filter(x=>x.w);
 const SL='supplementary list',extra=$('sup').value.split(/[,、\n]+/).map(low).filter(Boolean);
 const SUP=new Set(extra.flatMap(w=>w.includes(' ')?[w]:expand(w)));
 extra.forEach(w=>L.push({w,sup:true,v:A.map(()=>SL)}));
-let text='';const docs=files[2].list.map(f=>{if(text)text+='\n.\n';const a=text.length;text+=f.text;return{name:f.name,a,b:text.length}});
+const parts=files[2].list.flatMap(f=>f.parts?f.parts():[f]);let text='';const docs=parts.map(f=>{if(text)text+='\n.\n';const a=text.length;text+=f.text;return{name:f.name,a,b:text.length}});
 const phr=[...$('mw').value.split('\n'),...L.map(x=>x.w)].map(x=>low(x).split(/\s+/)).filter(x=>x.length>1).sort((a,b)=>b.length-a.length);
 const ex=new Set($('ex').value.split(/[,\n]+/).map(low).filter(Boolean));
 G=dict();$('grp').value.split('\n').forEach(l=>{const[h,m]=l.split(/[:：]/);if(m)[h,...m.split(/[,、]/)].forEach(x=>G[low(x)]=low(h))});
-let T=tokens(text,phr);const LT=L.flatMap(x=>(x.w.includes(' ')?[x.w]:expand(x.w)).map(w=>({...x,w})));
-V=new Set([...LT,...T].map(x=>x.w));
-const prop=$('prop').checked;if(unit=='lemma'||unit=='flemma'||!prop){T.k=0;tag(text,T)}
-T.forEach(t=>{if(OV[t.a])t.pos=OV[t.a]});
-if(!$('num').checked)T=T.filter(t=>!/^\d/.test(t.w)||SUP.has(t.w));
-let PN=[];if(!prop){const S=properNouns(T,text);SUP.forEach(w=>S.delete(w));PN=[...S];T=T.filter(t=>!S.has(t.w))}
-T=T.filter(t=>!ex.has(t.w));
+const LT=L.flatMap(x=>(x.w.includes(' ')?[x.w]:expand(x.w)).map(w=>({...x,w})));
+const prop=$('prop').checked,numOK=$('num').checked,needTag=(unit=='lemma'||unit=='flemma'||!prop)&&!!window.nlp&&text.length<=4e6,tagged=needTag&&(unit=='lemma'||unit=='flemma');
+// 語形(+品詞)ごとに頻度を集計。KWIC用に出現位置は先頭100件だけ保持する
+const OLIM=text.length<=5e6?1e9:200,REC=new Map(),FLG=new Map(),nd=docs.length; // 小さな文書は全出現位置を保持
+let di=0;
+const add=t=>{const w=t.w;if(ex.has(w)||(!numOK&&/^\d/.test(w)&&!SUP.has(w)))return;
+if(OV[t.a])t.pos=OV[t.a];if(PRON[w]||PFAM[w])t.pos='Pronoun';if(/^(this|these|that|those)$/.test(w)&&/^(Pronoun|Determiner)$/.test(t.pos))t.pos='Determiner';
+const c=text.charCodeAt(t.a);let f=FLG.get(w)||0;
+if(c>96&&c<123)f|=1;else if(c>64&&c<91&&w!='i'&&!/^i'/.test(w)&&(t.pn||!/(^|[.!?\n]["”')\s]*)$/.test(text.slice(Math.max(0,t.a-6),t.a))))f|=2;FLG.set(w,f);
+while(di<nd-1&&t.a>=docs[di].b)di++;
+const key=w+'|'+(t.pos||'');let r=REC.get(key);if(!r){r={w,pos:t.pos||'',n:new Array(nd).fill(0),o:[]};REC.set(key,r)}
+r.n[di]++;if(r.o.length<OLIM*2)r.o.push(t.a,t.b)};
+if(needTag){const T=[];scan(text,phr,(w,a,b)=>T.push({w,a,b}));T.k=0;tag(text,T);T.forEach(add)}else scan(text,phr,(w,a,b)=>add({w,a,b,pos:''}));
+V=new Set([...LT.map(x=>x.w),...[...REC.values()].map(r=>r.w)]);
+let PN=[],RECS=[...REC.values()];
+if(!prop){const S=new Set([...FLG].filter(([w,f])=>(f&2)&&!(f&1)).map(x=>x[0]));SUP.forEach(w=>S.delete(w));PN=[...S];RECS=RECS.filter(r=>!S.has(r.w))}
+const N=RECS.reduce((s,r)=>s+r.n.reduce((a,b)=>a+b,0),0);
 const stem=(w,pos)=>unit=='family'?(PRON[w]||PFAM[w]||DEM[w]||(KEEP.has(w)?w:family(FL.map.get(w)?.[0]||w))):unit=='lemma'?lemmaOf(w,pos):unit=='flemma'?flemmaOf(w,pos):w;
 const band=rank=>{const c=$('bands').value.split('\n').map(l=>l.match(/(\d+)\s*[-~〜～–]\s*(\d+)\s*[:：]?\s*(.*)/)).filter(Boolean);
 if(c.length){const m=c.find(m=>rank>=+m[1]&&rank<=+m[2]);return m?{o:+m[1],n:m[3]||m[1]+'-'+m[2]}:{o:1e9,n:'範囲外'}}
@@ -110,17 +132,17 @@ const s=+$('size').value;if(s<1)return{o:0,n:'全体'};const n=Math.ceil(rank/s)
 const list=new Map(),bands=new Map();for(const x of LT){const k=stem(x.w,x.pos),b=x.sup?{o:2e9,n:SL}:band(x.rank);if(!list.has(k))list.set(k,[]);list.get(k).push({pos:x.pos,b,v:x.v});
 if(!bands.has(b.n))bands.set(b.n,{...b,keys:new Set(),hit:new Set(),tok:0,u:0})}
 for(const[k,a]of list){a.sort((x,y)=>x.b.o-y.b.o);a.forEach(e=>bands.get(e.b.n).keys.add(k))}
-const M=new Map();for(const t of T){if(PRON[t.w]||PFAM[t.w])t.pos='Pronoun';if(/^(this|these|that|those)$/.test(t.w)&&/^(Pronoun|Determiner)$/.test(t.pos))t.pos='Determiner';const k=stem(t.w,t.pos),key=unit=='lemma'?k+'|'+(t.pos||'Other'):k;let u=M.get(key);
-if(!u){const e=list.get(k)?.find(e=>unit!='lemma'||!e.pos||e.pos==t.pos);u={key,k,label:unit=='lemma'?`${k} (${t.pos||'Other'})`:k,n:0,hits:[],forms:new Set(),band:e?.b.n||'',cov:!!e,v:e?e.v||[]:[]};M.set(key,u)}u.n++;u.forms.add(t.w);u.hits.push(t)}
+const M=new Map();for(const r of RECS){const k=stem(r.w,r.pos),key=unit=='lemma'?k+'|'+(r.pos||'Other'):k;let u=M.get(key);
+if(!u){const e=list.get(k)?.find(e=>unit!='lemma'||!e.pos||e.pos==r.pos);u={key,k,label:unit=='lemma'?`${k} (${r.pos||'Other'})`:k,n:0,recs:[],forms:new Set(),band:e?.b.n||'',cov:!!e,v:e?e.v||[]:[]};M.set(key,u)}u.n+=r.n.reduce((a,b)=>a+b,0);u.forms.add(r.w);u.recs.push(r)}
 const U=[...M.values()].sort((a,b)=>b.n-a.n||a.key.localeCompare(b.key));
 for(const u of U)if(u.cov){const b=bands.get(u.band);b.tok+=u.n;b.u++;b.hit.add(u.k)}
 const groups=names.map((name,i)=>{const m=new Map(),get=v=>{v=v||'-';if(!m.has(v))m.set(v,{v,keys:new Set(),hit:new Set(),tok:0,u:0});return m.get(v)};
 for(const[k,a]of list)a.forEach(e=>get(e.v?.[i]).keys.add(k));for(const u of U)if(u.cov){const x=get(u.v[i]);x.tok+=u.n;x.u++;x.hit.add(u.k)}return{name,rows:[...m.values()]}});
 docs.forEach((d,i)=>{d.N=0;d.ct=0;d.freq=new Map();d.band=dict();d.col=names.map(()=>dict())});
-for(const u of U)for(const h of u.hits){const d=docs.findIndex(x=>h.a>=x.a&&h.a<x.b),x=docs[d];h.d=d;x.N++;x.freq.set(u,(x.freq.get(u)||0)+1);
-if(u.cov){x.ct++;x.band[u.band]=(x.band[u.band]||0)+1;names.forEach((_,i)=>{const v=u.v[i]||'-';x.col[i][v]=(x.col[i][v]||0)+1})}}
+for(const u of U)for(const r of u.recs)r.n.forEach((c,i)=>{if(!c)return;const x=docs[i];x.N+=c;x.freq.set(u,(x.freq.get(u)||0)+c);
+if(u.cov){x.ct+=c;x.band[u.band]=(x.band[u.band]||0)+c;names.forEach((_,j)=>{const v=u.v[j]||'-';x.col[j][v]=(x.col[j][v]||0)+c})}});
 for(const d of docs){d.U=d.freq.size;d.cu=[...d.freq.keys()].filter(u=>u.cov).length}
-R={docs,names,groups,PN,unit,text,U,M,N:T.length,bands:[...bands.values()].sort((a,b)=>a.o-b.o)}}
+R={docs,names,groups,PN,unit,text,U,M,N,tagged,big:OLIM<1e9,bands:[...bands.values()].sort((a,b)=>a.o-b.o)}}
 const pc=(a,b)=>(b?100*a/b:0).toFixed(2)+'%';
 function freq(){if(!R){$('freq').innerHTML='';return}const q=low($('q').value),a=R.U.filter(u=>u.label.includes(q));
 $('freq').innerHTML='<tr><th>語</th><th>頻度</th><th>バンド</th></tr>'+a.slice(0,1000).map(u=>`<tr data-k="${esc(u.key)}"><td class="${u.cov?'':'no'}">${esc(u.label)}</td><td>${u.n}</td><td>${esc(u.band||'なし')}</td></tr>`).join('')+(a.length>1000?'<tr><td colspan="3">上位1000語を表示中。検索で絞り込めます。</td></tr>':'')}
@@ -147,18 +169,18 @@ if(unit=='family'){const f=FL.map.get(w)?.[0];return(f?'flemmaリスト':IRR[w]?
 if(unit=='flemma')return IRR[w]?'不規則変化表':FL.map.has(w)?'flemmaリスト':FL.heads.has(w)?'リストの見出し語':'語尾規則';
 if(EL.map.has(w))return'e_lemmaリスト';if(pos=='Noun'||!pos||pos=='Other')return'複数形規則';return IRR[w]?'不規則変化表':'語尾規則'}
 function renderChk(){if(!R){$('chk').innerHTML='';return}const keep=$('chk').querySelector('#only')?.checked??true,q=low($('chk').querySelector('#cq')?.value||'');
-const rows=R.U.filter(u=>(!keep||u.forms.size>1||[...u.forms][0]!==u.k)&&(u.label.includes(q)||[...u.forms].some(f=>f.includes(q)))).slice(0,1000).map(u=>{const cnt={};for(const h of u.hits)cnt[h.w]=(cnt[h.w]||0)+1;const pos=u.hits[0].pos;
+const rows=R.U.filter(u=>(!keep||u.forms.size>1||[...u.forms][0]!==u.k)&&(u.label.includes(q)||[...u.forms].some(f=>f.includes(q)))).slice(0,1000).map(u=>{const cnt=dict();for(const r of u.recs)cnt[r.w]=(cnt[r.w]||0)+r.n.reduce((a,b)=>a+b,0);const pos=u.recs[0].pos;
 return`<tr><td>${esc(u.label)}</td><td style="white-space:normal">${Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([w,n])=>{const r=why(w,pos,R.unit);return`${esc(w)} (${n}${stemNow(w,pos)!==w?', '+esc(r):''})`}).join('<br>')}</td></tr>`}).join('');
 $('chk').innerHTML=`<section><h2>判定の確認</h2><label><input type="checkbox" id="only" ${keep?'checked':''}> 見出し語に変換された語だけ表示</label> <input id="cq" placeholder="語を検索" value="${esc(q)}"><div class="sc"><table><tr><th>単位</th><th>語形(頻度, 根拠)</th></tr>${rows}</table></div></section>`;applyLang()}
 const stemNow=(w,pos)=>R.unit=='family'?(PRON[w]||PFAM[w]||DEM[w]||(KEEP.has(w)?w:family(FL.map.get(w)?.[0]||w))):R.unit=='lemma'?lemmaOf(w,pos):R.unit=='flemma'?flemmaOf(w,pos):w;
 $('chk').oninput=e=>{if(e.target.id=='cq')renderChk()};$('chk').onchange=e=>{if(e.target.id=='only')renderChk()};
 $('t3').onclick=()=>tab('chk');
 $('t1').onclick=()=>tab(false);$('t2').onclick=()=>tab(true);$('q').oninput=()=>{freq();applyLang()};
-$('run').onclick=()=>{$('msg').textContent='分析中…';setTimeout(()=>{try{analyze();freq();result();renderChk();$('kw').hidden=true;tab(true);setTimeout(applyLang);$('msg').textContent=$('unit').value=='lemma'&&!window.nlp?'品詞解析を読み込めず、品詞は区別していません。':''}catch(e){$('msg').textContent=typeof e=='string'?e:'分析できませんでした:'+e.message}},30)};
+$('run').onclick=()=>{$('msg').textContent='分析中…(大きなファイルは1分ほどかかります)';setTimeout(()=>{try{analyze();freq();result();renderChk();$('kw').hidden=true;tab(true);setTimeout(applyLang);$('msg').textContent=R.unit=='lemma'&&!R.tagged?'品詞判定を省略したため、lemmaは簡易判定です(大きな文書では省略します)。':''}catch(e){$('msg').textContent=typeof e=='string'?e:'分析できませんでした:'+e.message}},30)};
 $('set').addEventListener('change',()=>{if(R){R=null;freq();$('kw').hidden=true;$('res').innerHTML='<section>設定が変わりました。「分析する」をもう一度押してください。</section>'}});
 $('freq').onclick=e=>{const k=e.target.closest('tr[data-k]')?.dataset.k;if(!k)return;const u=R.M.get(k),t=R.text,c=s=>esc(s.replace(/\s+/g,' '));
-$('kt').textContent=`KWIC: ${u.label}(${u.n}件${u.n>500?'、先頭500件':''}) 語形:${[...u.forms].join(', ')}`;
-$('kwic').innerHTML=u.hits.slice(0,500).map(h=>`<tr><td><small>${esc(R.docs[h.d].name)}</small> ${c(t.slice(Math.max(R.docs[h.d].a,h.a-50),h.a))}</td><td>${c(t.slice(h.a,h.b))}</td><td>${c(t.slice(h.b,Math.min(R.docs[h.d].b,h.b+50)))}</td>${R.unit=='lemma'?`<td><select data-a="${h.a}">${['Verb','Noun','Adjective','Adverb','Pronoun','Determiner','Preposition','Conjunction','Other'].map(p=>`<option${p==(h.pos||'Other')?' selected':''}>${p}</option>`).join('')}</select></td>`:''}</tr>`).join('');$('kw').hidden=false;applyLang();$('kw').scrollIntoView()};
+$('kt').textContent=`KWIC: ${u.label}(${u.n}件${u.n>500?'、先頭500件を表示':''}${R.big?'(大きな文書のため語形ごとに先頭200件から)':''}) 語形:${[...u.forms].join(', ')}`;
+$('kwic').innerHTML=u.recs.flatMap(r=>{const o=[];for(let i=0;i<r.o.length;i+=2)o.push({a:r.o[i],b:r.o[i+1],pos:r.pos});return o}).sort((x,y)=>x.a-y.a).slice(0,500).map(h=>{h.d=R.docs.findIndex(x=>h.a>=x.a&&h.a<x.b);return`<tr><td><small>${esc(R.docs[h.d].name)}</small> ${c(t.slice(Math.max(R.docs[h.d].a,h.a-50),h.a))}</td><td>${c(t.slice(h.a,h.b))}</td><td>${c(t.slice(h.b,Math.min(R.docs[h.d].b,h.b+50)))}</td>${R.tagged?`<td><select data-a="${h.a}">${['Verb','Noun','Adjective','Adverb','Pronoun','Determiner','Preposition','Conjunction','Other'].map(p=>`<option${p==(h.pos||'Other')?' selected':''}>${p}</option>`).join('')}</select></td>`:''}</tr>`}).join('');$('kw').hidden=false;applyLang();$('kw').scrollIntoView()};
 $('kwic').onchange=e=>{const a=e.target.dataset.a;if(a==null)return;OV[a]=e.target.value;analyze();freq();result();renderChk();$('kw').hidden=true;applyLang()};
 $('lang').onclick=()=>{LANG=LANG=='ja'?'en':'ja';applyLang()};
 $('res').onclick=async e=>{const x=e.target.dataset.x;if(x==null)return;
