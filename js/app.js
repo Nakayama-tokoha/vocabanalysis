@@ -1,34 +1,55 @@
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const low=s=>s.toLowerCase().replace(/’/g,"'").trim();
-const dec=b=>{try{return new TextDecoder('utf-8',{fatal:true}).decode(b)}catch(e){return new TextDecoder('windows-1252').decode(b)}}; // UTF-8でなければWindows-1252で読む
+// 文字コードの判定と読み込み。UTF-8でなければWindows-1252。曲がった引用符などは半角にそろえる
+// (そろえないと巨大な文字列のメモリが2倍になる。KWICの表示は半角の引用符になる。20MB超のファイルでは、Latin-1にない文字は空白にする)
+const NORM=[[/[\u2018\u2019\u201B\u2032\u00B4]/g,"'"],[/[\u201C\u201D\u2033]/g,'"'],[/[\u2013\u2014\u2212]/g,' - '],[/\u2026/g,'...'],[/[\u00A0\u2009\u200A\u202F]/g,' '],[/[\u200B\uFEFF]/g,'']];
+// 1文字1バイトの文字列に詰め直す(ブラウザは2バイト文字列を返すことがあり、巨大な文字列ではメモリが2倍になる)
+function repack(t){const o=[];for(let i=0;i<t.length;i+=8192){const n=Math.min(8192,t.length-i),c=new Array(n);for(let k=0;k<n;k++){const x=t.charCodeAt(i+k);c[k]=x>255?32:x}o.push(String.fromCharCode.apply(null,c))}return o.join('')}
+function dec(b){const u=new Uint8Array(b),CH=1<<24;
+for(const enc of ['utf-8','windows-1252']){try{const td=new TextDecoder(enc,{fatal:enc=='utf-8'}),out=[];
+for(let i=0;i<u.length;i+=CH){let t=td.decode(u.subarray(i,i+CH),{stream:i+CH<u.length});for(const[r,x]of NORM)t=t.replace(r,x);if(u.length>2e7)t=repack(t);out.push(t)}
+return out.join('')}catch(e){if(enc!='utf-8')throw e}}}
+// CSVは自前で読む(Excel用ライブラリを通さないので、巨大なファイルでも軽い)
+function parseCSV(s){const rows=[],n=s.length;let row=[],i=s.charCodeAt(0)===0xFEFF?1:0;
+while(i<n){let c=s.charCodeAt(i);
+if(c===34){let j=i+1,b='';for(;;){const k=s.indexOf('"',j);if(k<0){b+=s.slice(j);i=n;break}b+=s.slice(j,k);if(s.charCodeAt(k+1)===34){b+='"';j=k+2}else{i=k+1;break}}row.push(b)}
+else{let j=i;while(j<n){const d=s.charCodeAt(j);if(d===44||d===10||d===13)break;j++}row.push(s.slice(i,j));i=j}
+const d=s.charCodeAt(i);
+if(d===44){i++;if(i>=n)row.push('')}
+else if(d===13||d===10){i+=d===13&&s.charCodeAt(i+1)===10?2:1;if(!(row.length==1&&row[0]===''))rows.push(row);row=[]}
+else if(i>=n){rows.push(row);row=[]}}
+if(row.length)rows.push(row);return rows}
+const csvBook=s=>({SheetNames:['Sheet1'],Sheets:{Sheet1:{__rows:parseCSV(s)}}});
+const gridOf=(wb,n)=>{const sh=wb.Sheets[n];return sh.__rows||XLSX.utils.sheet_to_json(sh,{header:1,defval:''})};
+const maxLen=r=>r.reduce((m,x)=>Math.max(m,x.length),0);
 const files={};let R=null,OV={};
 function load(n){$('f'+n).onchange=async e=>{const f=e.target.files[0];if(!f)return;R=null;const o=$('o'+n);
 try{const buf=await f.arrayBuffer();
 if(/\.txt$/i.test(f.name)){files[n]={text:dec(buf)};R=null;OV={};o.textContent='読み込みました';applyLang();return}
-const wb=/\.csv$/i.test(f.name)?XLSX.read(dec(buf),{type:'string',raw:true}):XLSX.read(buf);
+const wb=/\.csv$/i.test(f.name)?csvBook(dec(buf)):XLSX.read(buf);
 files[n]={wb};o.innerHTML=`<label>シート <select id="s${n}">${wb.SheetNames.map(s=>`<option>${esc(s)}</option>`).join('')}</select></label><label><input type="checkbox" id="h${n}" checked> 1行目は見出し</label><label>語の列 <select id="c${n}"></select></label>${n==1?'<label>品詞の列(任意) <select id="p1"></select></label>':''}`;
-const cols=()=>{R=null;OV={};const r=rows(n,true)[0]||[],len=Math.max(0,...rows(n,true).map(x=>x.length));const op=Array.from({length:len},(_,i)=>`<option value="${i}">${esc($('h'+n).checked&&r[i]||'列'+(i+1))}</option>`).join('');
+const cols=()=>{R=null;OV={};const r=rows(n,true)[0]||[],len=maxLen(rows(n,true));const op=Array.from({length:len},(_,i)=>`<option value="${i}">${esc($('h'+n).checked&&r[i]||'列'+(i+1))}</option>`).join('');
 $('c'+n).innerHTML=(n==2?'<option value="-1">すべての列</option>':'')+op;if(n==1)$('p1').innerHTML='<option value="-1">指定しない</option>'+op};
 const attrs=()=>{if(n==1){$('at').innerHTML=[...$('c1').options].map(x=>`<label><input type="checkbox" value="${x.value}"> ${x.innerHTML}</label>`).join('')}};
-$('s'+n).onchange=$('h'+n).onchange=()=>{cols();attrs();applyLang()};cols();if(n==1){o.insertAdjacentHTML('beforeend','<p>集計したい列(列の値ごとのカバー率)</p><div id="at"></div>');attrs()}applyLang()}catch(x){o.textContent='読み込めませんでした。ファイル形式を確認してください。'}}}
+$('s'+n).onchange=$('h'+n).onchange=()=>{cols();attrs();applyLang()};cols();if(n==1){o.insertAdjacentHTML('beforeend','<p>集計したい列(列の値ごとのカバー率)</p><div id="at"></div>');attrs()}applyLang()}catch(x){o.textContent='読み込めませんでした。ファイル形式を確認してください。('+(x?.message||x)+')'}}}
 load(1);
 $('f2').onchange=async e=>{R=null;OV={};delete files[2];const o=$('o2');o.innerHTML='';const list=[];
 for(const f of e.target.files){const box=document.createElement('p');box.textContent=f.name+' ';o.append(box);
 try{const buf=await f.arrayBuffer();
 if(/\.txt$/i.test(f.name)){list.push({name:f.name,text:dec(buf)});continue}
-const wb=/\.csv$/i.test(f.name)?XLSX.read(dec(buf),{type:'string',raw:true}):XLSX.read(buf);
+const wb=/\.csv$/i.test(f.name)?csvBook(dec(buf)):XLSX.read(buf);
 box.insertAdjacentHTML('beforeend',`<label>シート <select>${wb.SheetNames.map(s=>`<option>${esc(s)}</option>`).join('')}</select></label><label><input type="checkbox" checked> 1行目は見出し</label><label>語の列 <select></select></label><label>区分の列(任意) <select></select></label>`);
 const[sh,col,grp]=box.querySelectorAll('select'),hd=box.querySelector('input');
-const grid=()=>XLSX.utils.sheet_to_json(wb.Sheets[sh.value],{header:1,defval:''});
-const cols=()=>{const r=grid(),len=Math.max(0,...r.map(x=>x.length));const op=Array.from({length:len},(_,i)=>`<option value="${i}">${esc(hd.checked&&r[0][i]||'列'+(i+1))}</option>`).join('');col.innerHTML='<option value=\"-1\">すべての列</option>'+op;grp.innerHTML='<option value=\"-1\">なし</option>'+op;applyLang()};
+const grid=()=>gridOf(wb,sh.value);
+const cols=()=>{const r=grid(),len=maxLen(r);const op=Array.from({length:len},(_,i)=>`<option value="${i}">${esc(hd.checked&&r[0]?.[i]||'列'+(i+1))}</option>`).join('');col.innerHTML='<option value=\"-1\">すべての列</option>'+op;grp.innerHTML='<option value=\"-1\">なし</option>'+op;applyLang()};
 sh.onchange=hd.onchange=cols;cols();
 list.push({name:f.name,parts(){const c=+col.value,g=+grp.value,rs=grid().slice(hd.checked?1:0),cell=r=>c<0?r.join(' '):r[c]??'';
-if(g<0)return[{name:f.name,text:rs.map(cell).join('\n')}];
+if(g<0)return[{name:f.name,rows:rs.map(cell)}];
 const m=new Map();for(const r of rs){const v=String(r[g]??'').trim()||'(空)';if(!m.has(v))m.set(v,[]);m.get(v).push(cell(r))}
-return[...m].map(([v,a])=>({name:`${f.name} [${v}]`,text:a.join('\n')}))}})
-}catch(x){box.append('読み込めませんでした。このファイルは分析に含まれません。')}}
+return[...m].map(([v,a])=>({name:`${f.name} [${v}]`,rows:a}))}})
+}catch(x){box.append('読み込めませんでした。このファイルは分析に含まれません。('+(x?.message||x)+')')}}
 if(list.length)files[2]={list};applyLang()};
-function rows(n,all){const r=XLSX.utils.sheet_to_json(files[n].wb.Sheets[$('s'+n).value],{header:1,defval:''});return all||!$('h'+n).checked?r:r.slice(1)}
+function rows(n,all){const r=gridOf(files[n].wb,$('s'+n).value);return all||!$('h'+n).checked?r:r.slice(1)}
 const dict=o=>Object.assign(Object.create(null),o); // constructor などの語で誤動作しない表
 const IRR=dict();('be:am,is,are,was,were,been,being|have:has,had,having|do:does,did,done,doing|go:goes,went,gone|say:said|make:made|take:took,taken|come:came|see:saw,seen|know:knew,known|get:got,gotten|give:gave,given|find:found|think:thought|tell:told|become:became|leave:left|feel:felt|bring:brought|begin:began,begun|keep:kept|hold:held|write:wrote,written|stand:stood|hear:heard|mean:meant|meet:met|run:ran|pay:paid|sit:sat|speak:spoke,spoken|lead:led|read:reads|grow:grew,grown|lose:lost|fall:fell,fallen|send:sent|build:built|understand:understood|draw:drew,drawn|break:broke,broken|spend:spent|buy:bought|teach:taught|catch:caught|choose:chose,chosen|eat:ate,eaten|drive:drove,driven|child:children|man:men|woman:women|person:people|foot:feet|tooth:teeth|mouse:mice|good:better,best|bad:worse,worst').split('|').forEach(x=>{const[b,f]=x.split(':');f.split(',').forEach(w=>IRR[w]=b)});
 let V=new Set(),G=dict();
@@ -79,9 +100,9 @@ const S=dict({"can't":['can','not'],"won't":['will','not'],"shan't":['shall','no
 if(m=w.match(/^(.+)n't$/))return[m[1],'not'];
 if(m=w.match(/^(.+)'(m|re|ve|ll|d)$/))return[m[1],{m:'am',re:'are',ve:'have',ll:'will',d:'would'}[m[2]]];
 if(m=w.match(/^(.+)'s$/))return/^(it|he|she|that|what|there|here|who|where|how)$/.test(m[1])?[m[1],'is']:[m[1]];return[w]}
-const TOK=/\d+(?:[.,]\d+)*(?:st|nd|rd|th|s)?(?![A-Za-z])|[A-Za-z]+(?:['’\-][A-Za-z]+)*/g;
+const TOK=/\d+(?:[.,]\d+)*(?:st|nd|rd|th|s)?(?![A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF])|[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF]+(?:['’\-][A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF]+)*/g; // アクセント付きのラテン文字(é, ï など)も語に含める
 // 全文を配列に溜めず、1語ずつ cb(語, 開始位置, 終了位置) に渡す(大きな文書向け)
-function scan(text,phr,cb){const re=new RegExp(TOK.source,'g'),first=new Set(phr.map(p=>p[0])),EC=new Map();let m;
+function scan(text,phr,cb,EC=new Map()){const re=new RegExp(TOK.source,'g'),first=new Set(phr.map(p=>p[0]));let m;
 while(m=re.exec(text)){const a=m.index,raw=m[0];
 if(first.size){const w0=low(raw);if(first.has(w0)){let hit=null;
 for(const p of phr){if(p[0]!==w0)continue;const r2=new RegExp(TOK.source,'g');r2.lastIndex=a+raw.length;let end=a+raw.length,ok=true;
@@ -104,23 +125,27 @@ L=L.filter(x=>x.w);
 const SL='supplementary list',extra=$('sup').value.split(/[,、\n]+/).map(low).filter(Boolean);
 const SUP=new Set(extra.flatMap(w=>w.includes(' ')?[w]:expand(w)));
 extra.forEach(w=>L.push({w,sup:true,v:A.map(()=>SL)}));
-const parts=files[2].list.flatMap(f=>f.parts?f.parts():[f]);let text='';const docs=parts.map(f=>{if(text)text+='\n.\n';const a=text.length;text+=f.text;return{name:f.name,a,b:text.length}});
+const parts=files[2].list.flatMap(f=>f.parts?f.parts():[{name:f.name,rows:[f.text]}]);
+// 全文を連結せず、行(CSVの1セル)ごとに保持する。位置は連結した場合と同じ通し番号で表す
+const rows=[],starts=[];let end0=0;const docs=parts.map(f=>{const a=end0;for(const r of f.rows){starts.push(end0);rows.push(r);end0+=r.length+1}return{name:f.name,a,b:end0}});
+const text=end0<=4e6?rows.join('\n'):null;
 const phr=[...$('mw').value.split('\n'),...L.map(x=>x.w)].map(x=>low(x).split(/\s+/)).filter(x=>x.length>1).sort((a,b)=>b.length-a.length);
 const ex=new Set($('ex').value.split(/[,\n]+/).map(low).filter(Boolean));
 G=dict();$('grp').value.split('\n').forEach(l=>{const[h,m]=l.split(/[:：]/);if(m)[h,...m.split(/[,、]/)].forEach(x=>G[low(x)]=low(h))});
 const LT=L.flatMap(x=>(x.w.includes(' ')?[x.w]:expand(x.w)).map(w=>({...x,w})));
-const prop=$('prop').checked,numOK=$('num').checked,needTag=(unit=='lemma'||unit=='flemma'||!prop)&&!!window.nlp&&text.length<=4e6,tagged=needTag&&(unit=='lemma'||unit=='flemma');
+const prop=$('prop').checked,numOK=$('num').checked,needTag=(unit=='lemma'||unit=='flemma'||!prop)&&!!window.nlp&&!!text,tagged=needTag&&(unit=='lemma'||unit=='flemma');
 // 語形(+品詞)ごとに頻度を集計。KWIC用に出現位置は先頭100件だけ保持する
-const OLIM=text.length<=5e6?1e9:200,REC=new Map(),FLG=new Map(),nd=docs.length; // 小さな文書は全出現位置を保持
+const OLIM=end0<=5e6?1e9:200,REC=new Map(),FLG=new Map(),nd=docs.length; // 小さな文書は全出現位置を保持
 let di=0;
-const add=t=>{const w=t.w;if(ex.has(w)||(!numOK&&/^\d/.test(w)&&!SUP.has(w)))return;
-if(OV[t.a])t.pos=OV[t.a];if(PRON[w]||PFAM[w])t.pos='Pronoun';if(/^(this|these|that|those)$/.test(w)&&/^(Pronoun|Determiner)$/.test(t.pos))t.pos='Determiner';
-const c=text.charCodeAt(t.a);let f=FLG.get(w)||0;
-if(c>96&&c<123)f|=1;else if(c>64&&c<91&&w!='i'&&!/^i'/.test(w)&&(t.pn||!/(^|[.!?\n]["”')\s]*)$/.test(text.slice(Math.max(0,t.a-6),t.a))))f|=2;FLG.set(w,f);
-while(di<nd-1&&t.a>=docs[di].b)di++;
+const add=(t,src,base)=>{const w=t.w;if(ex.has(w)||(!numOK&&/^\d/.test(w)&&!SUP.has(w)))return;
+if(OV[base+t.a])t.pos=OV[base+t.a];if(PRON[w]||PFAM[w])t.pos='Pronoun';if(/^(this|these|that|those)$/.test(w)&&/^(Pronoun|Determiner)$/.test(t.pos))t.pos='Determiner';
+const c=src.charCodeAt(t.a);let f=FLG.get(w)||0;
+if((c>96&&c<123)||(c>222&&c!=247))f|=1;else if(((c>64&&c<91)||(c>191&&c<223&&c!=215))&&w!='i'&&!/^i'/.test(w)&&(t.pn||!/(^|[.!?\n]["”')\s]*)$/.test(src.slice(Math.max(0,t.a-6),t.a))))f|=2;FLG.set(w,f);
+while(di<nd-1&&base+t.a>=docs[di].b)di++;
 const key=w+'|'+(t.pos||'');let r=REC.get(key);if(!r){r={w,pos:t.pos||'',n:new Array(nd).fill(0),o:[]};REC.set(key,r)}
-r.n[di]++;if(r.o.length<OLIM*2)r.o.push(t.a,t.b)};
-if(needTag){const T=[];scan(text,phr,(w,a,b)=>T.push({w,a,b}));T.k=0;tag(text,T);T.forEach(add)}else scan(text,phr,(w,a,b)=>add({w,a,b,pos:''}));
+r.n[di]++;if(r.o.length<OLIM*2)r.o.push(base+t.a,base+t.b)};
+if(needTag){const T=[];scan(text,phr,(w,a,b)=>T.push({w,a,b}));T.k=0;tag(text,T);T.forEach(t=>add(t,text,0))}
+else{const EC=new Map();for(let i=0;i<rows.length;i++){const r=rows[i],base=starts[i];scan(r,phr,(w,a,b)=>add({w,a,b,pos:''},r,base),EC)}}
 V=new Set([...LT.map(x=>x.w),...[...REC.values()].map(r=>r.w)]);
 let PN=[],RECS=[...REC.values()];
 if(!prop){const S=new Set([...FLG].filter(([w,f])=>(f&2)&&!(f&1)).map(x=>x[0]));SUP.forEach(w=>S.delete(w));PN=[...S];RECS=RECS.filter(r=>!S.has(r.w))}
@@ -142,7 +167,7 @@ docs.forEach((d,i)=>{d.N=0;d.ct=0;d.freq=new Map();d.band=dict();d.col=names.map
 for(const u of U)for(const r of u.recs)r.n.forEach((c,i)=>{if(!c)return;const x=docs[i];x.N+=c;x.freq.set(u,(x.freq.get(u)||0)+c);
 if(u.cov){x.ct+=c;x.band[u.band]=(x.band[u.band]||0)+c;names.forEach((_,j)=>{const v=u.v[j]||'-';x.col[j][v]=(x.col[j][v]||0)+c})}});
 for(const d of docs){d.U=d.freq.size;d.cu=[...d.freq.keys()].filter(u=>u.cov).length}
-R={docs,names,groups,PN,unit,text,U,M,N,tagged,big:OLIM<1e9,bands:[...bands.values()].sort((a,b)=>a.o-b.o)}}
+R={docs,rows,starts,names,groups,PN,unit,U,M,N,tagged,big:OLIM<1e9,bands:[...bands.values()].sort((a,b)=>a.o-b.o)}}
 const pc=(a,b)=>(b?100*a/b:0).toFixed(2)+'%';
 function freq(){if(!R){$('freq').innerHTML='';return}const q=low($('q').value),a=R.U.filter(u=>u.label.includes(q));
 $('freq').innerHTML='<tr><th>語</th><th>頻度</th><th>バンド</th></tr>'+a.slice(0,1000).map(u=>`<tr data-k="${esc(u.key)}"><td class="${u.cov?'':'no'}">${esc(u.label)}</td><td>${u.n}</td><td>${esc(u.band||'なし')}</td></tr>`).join('')+(a.length>1000?'<tr><td colspan="3">上位1000語を表示中。検索で絞り込めます。</td></tr>':'')}
@@ -178,9 +203,9 @@ $('t3').onclick=()=>tab('chk');
 $('t1').onclick=()=>tab(false);$('t2').onclick=()=>tab(true);$('q').oninput=()=>{freq();applyLang()};
 $('run').onclick=()=>{$('msg').textContent='分析中…(大きなファイルは1分ほどかかります)';setTimeout(()=>{try{analyze();freq();result();renderChk();$('kw').hidden=true;tab(true);setTimeout(applyLang);$('msg').textContent=R.unit=='lemma'&&!R.tagged?'品詞判定を省略したため、lemmaは簡易判定です(大きな文書では省略します)。':''}catch(e){$('msg').textContent=typeof e=='string'?e:'分析できませんでした:'+e.message}},30)};
 $('set').addEventListener('change',()=>{if(R){R=null;freq();$('kw').hidden=true;$('res').innerHTML='<section>設定が変わりました。「分析する」をもう一度押してください。</section>'}});
-$('freq').onclick=e=>{const k=e.target.closest('tr[data-k]')?.dataset.k;if(!k)return;const u=R.M.get(k),t=R.text,c=s=>esc(s.replace(/\s+/g,' '));
+$('freq').onclick=e=>{const k=e.target.closest('tr[data-k]')?.dataset.k;if(!k)return;const u=R.M.get(k),c=s=>esc(s.replace(/\s+/g,' ')),rowOf=a=>{let lo=0,hi=R.starts.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(R.starts[m]<=a)lo=m;else hi=m-1}return lo};
 $('kt').textContent=`KWIC: ${u.label}(${u.n}件${u.n>500?'、先頭500件を表示':''}${R.big?'(大きな文書のため語形ごとに先頭200件から)':''}) 語形:${[...u.forms].join(', ')}`;
-$('kwic').innerHTML=u.recs.flatMap(r=>{const o=[];for(let i=0;i<r.o.length;i+=2)o.push({a:r.o[i],b:r.o[i+1],pos:r.pos});return o}).sort((x,y)=>x.a-y.a).slice(0,500).map(h=>{h.d=R.docs.findIndex(x=>h.a>=x.a&&h.a<x.b);return`<tr><td><small>${esc(R.docs[h.d].name)}</small> ${c(t.slice(Math.max(R.docs[h.d].a,h.a-50),h.a))}</td><td>${c(t.slice(h.a,h.b))}</td><td>${c(t.slice(h.b,Math.min(R.docs[h.d].b,h.b+50)))}</td>${R.tagged?`<td><select data-a="${h.a}">${['Verb','Noun','Adjective','Adverb','Pronoun','Determiner','Preposition','Conjunction','Other'].map(p=>`<option${p==(h.pos||'Other')?' selected':''}>${p}</option>`).join('')}</select></td>`:''}</tr>`}).join('');$('kw').hidden=false;applyLang();$('kw').scrollIntoView()};
+$('kwic').innerHTML=u.recs.flatMap(r=>{const o=[];for(let i=0;i<r.o.length;i+=2)o.push({a:r.o[i],b:r.o[i+1],pos:r.pos});return o}).sort((x,y)=>x.a-y.a).slice(0,500).map(h=>{h.d=R.docs.findIndex(x=>h.a>=x.a&&h.a<x.b);const ri=rowOf(h.a),rs=R.rows[ri],la=h.a-R.starts[ri],lb=h.b-R.starts[ri];return`<tr><td><small>${esc(R.docs[h.d].name)}</small> ${c(rs.slice(Math.max(0,la-50),la))}</td><td>${c(rs.slice(la,lb))}</td><td>${c(rs.slice(lb,lb+50))}</td>${R.tagged?`<td><select data-a="${h.a}">${['Verb','Noun','Adjective','Adverb','Pronoun','Determiner','Preposition','Conjunction','Other'].map(p=>`<option${p==(h.pos||'Other')?' selected':''}>${p}</option>`).join('')}</select></td>`:''}</tr>`}).join('');$('kw').hidden=false;applyLang();$('kw').scrollIntoView()};
 $('kwic').onchange=e=>{const a=e.target.dataset.a;if(a==null)return;OV[a]=e.target.value;analyze();freq();result();renderChk();$('kw').hidden=true;applyLang()};
 $('lang').onclick=()=>{LANG=LANG=='ja'?'en':'ja';applyLang()};
 $('res').onclick=async e=>{const x=e.target.dataset.x;if(x==null)return;
