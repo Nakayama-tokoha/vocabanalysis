@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="css/style.css"></head><body>
 <h1>語彙カヴァレッジ分析</h1><p><button id="lang">English</button></p>
 <div class="wrap"><main>
-<p><button id="t1" class="on">設定</button> <button id="t2">分析結果</button> <button id="t3">判定の確認</button></p>
+<p><button id="t1" class="on">設定</button> <button id="t2">分析結果</button> <button id="t3">判定の確認</button> <button id="t4">共起語</button></p>
 <div id="set">
 <section><h2>コーパス1:ワードリスト</h2><input type="file" id="f1" accept=".csv,.xlsx,.txt"><div id="o1"></div>
 <p><label>バンドの幅 <input id="size" type="number" min="0" value="500" style="width:90px">語(0で分けない)</label><label>名称 <input id="name" value="Level {n}" style="width:130px"></label></p>
@@ -25,6 +25,14 @@
 </div>
 <div id="res" hidden><section>まだ結果はありません。設定タブで2つのファイルを選び「分析する」を押してください。</section></div>
 <div id="chk" hidden></div>
+<div id="colp" hidden><section><h2>共起語分析</h2>
+<p>ノード語(改行かカンマ区切り)<textarea id="cnode"></textarea></p>
+<label><input type="checkbox" id="call"> コーパス1の全語をノード語にする</label>
+<label>範囲 左 <input id="cl" type="number" min="0" value="4" style="width:60px"> 右 <input id="cr" type="number" min="0" value="4" style="width:60px"></label>
+<label>最小共起頻度 <input id="cmin" type="number" min="1" value="1" style="width:70px"></label>
+<label>並べ替え <select id="csort"><option value="O">頻度</option><option value="mi">MI</option><option value="t">t値</option><option value="ll">LL</option></select></label>
+<p class="mu">分析タブで「分析する」を実行したあとに使います。単位・除外語・数字・固有名詞の設定は分析と同じです。lemmaは品詞を区別しません。</p>
+<button id="crun">共起語を分析</button> <span id="cmsg" class="no"></span></section><div id="cres"></div></div>
 <section id="kw" hidden><h2 id="kt"></h2><div class="sc"><table id="kwic"></table></div></section>
 </main>
 <aside><h2>コーパス2の頻度表</h2><input id="q" placeholder="語を検索"> <div class="mu">語をクリックするとKWICを表示します。</div><div class="sc"><table id="freq"></table></div></aside></div>
