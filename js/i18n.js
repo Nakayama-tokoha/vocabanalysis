@@ -40,7 +40,7 @@ e_lemmaリスト|e_lemma list
 並べ替え|Sort by
 頻度|Frequency
 t値|t-score
-分析タブで「分析する」を実行したあとに使います。単位・除外語・数字・固有名詞の設定は分析と同じです。lemmaは品詞を区別しません。|Run Analyze first. Unit, exclusions, numbers and proper nouns follow the analysis settings. Lemma ignores POS here.
+分析タブで「分析する」を実行したあとに使います。単位・除外語・数字・固有名詞の設定は分析と同じです。lemmaは品詞を区別しません。論文の設定は、範囲5・1000万語あたり30以上・logDice 5以上・方向性にチェックです。|Run Analyze first. Unit, exclusions, numbers and proper nouns follow the analysis settings. Lemma ignores POS here. Settings in the paper: window 5, 30+ per 10 million, logDice ≥ 5, directionality on.
 共起語を分析|Analyze collocates
 共起語のカヴァレッジ|Collocate coverage
 共起token数|Co-occurring tokens
@@ -49,6 +49,21 @@ t値|t-score
 共起頻度|Co-frequency
 全体の頻度|Corpus frequency
 CSVで出力|Export CSV
+並べ替え|Sort by
+共起頻度|Co-frequency
+または1000万語あたり|or per 10 million words:
+以上|or more
+方向性: ノード語が共起語を引き寄せる組だけ(ΔP)|Directionality: keep pairs where the node attracts the collocate (ΔP)
+ΔP(共起語|ノード語)|ΔP(collocate|node)
+DP(分布の偏り、小さいほど均等)|DP (dispersion; lower = more even)
+ノード語|Node word
+共起語|Collocate
+ノード語の頻度|Node frequency
+共起語の頻度|Collocate frequency
+ΔP(ノード語|共起語)|ΔP(node|collocate)
+方向|Direction
+出現ファイル数|Files with pair
+出現行数|Rows with pair
 語彙カヴァレッジ分析|Vocabulary Coverage Analyzer
 設定|Settings
 分析結果|Results
