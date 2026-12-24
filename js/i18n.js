@@ -29,6 +29,26 @@ flemmaリスト + 接辞規則|flemma list + affix rule
 e_lemmaリスト|e_lemma list
 複数形規則|Plural rule
 区分の列(任意)|Group-by column (optional)
+共起語|Collocates
+共起語分析|Collocation analysis
+ノード語(改行かカンマ区切り)|Node words (comma or newline)
+コーパス1の全語をノード語にする|Use all Corpus 1 words as node words
+範囲|Window
+左|Left
+右|Right
+最小共起頻度|Min. co-frequency
+並べ替え|Sort by
+頻度|Frequency
+t値|t-score
+分析タブで「分析する」を実行したあとに使います。単位・除外語・数字・固有名詞の設定は分析と同じです。lemmaは品詞を区別しません。|Run Analyze first. Unit, exclusions, numbers and proper nouns follow the analysis settings. Lemma ignores POS here.
+共起語を分析|Analyze collocates
+共起語のカヴァレッジ|Collocate coverage
+共起token数|Co-occurring tokens
+共起語の種類|Collocate types
+共起語の一覧|Collocate list
+共起頻度|Co-frequency
+全体の頻度|Corpus frequency
+CSVで出力|Export CSV
 語彙カヴァレッジ分析|Vocabulary Coverage Analyzer
 設定|Settings
 分析結果|Results

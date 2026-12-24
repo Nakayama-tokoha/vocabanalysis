@@ -167,7 +167,7 @@ docs.forEach((d,i)=>{d.N=0;d.ct=0;d.freq=new Map();d.band=dict();d.col=names.map
 for(const u of U)for(const r of u.recs)r.n.forEach((c,i)=>{if(!c)return;const x=docs[i];x.N+=c;x.freq.set(u,(x.freq.get(u)||0)+c);
 if(u.cov){x.ct+=c;x.band[u.band]=(x.band[u.band]||0)+c;names.forEach((_,j)=>{const v=u.v[j]||'-';x.col[j][v]=(x.col[j][v]||0)+c})}});
 for(const d of docs){d.U=d.freq.size;d.cu=[...d.freq.keys()].filter(u=>u.cov).length}
-R={docs,rows,starts,names,groups,PN,unit,U,M,N,tagged,big:OLIM<1e9,bands:[...bands.values()].sort((a,b)=>a.o-b.o)}}
+R={ctx:{list,stem,ex,numOK,phr,SUP,PN:new Set(PN)},docs,rows,starts,names,groups,PN,unit,U,M,N,tagged,big:OLIM<1e9,bands:[...bands.values()].sort((a,b)=>a.o-b.o)}}
 const pc=(a,b)=>(b?100*a/b:0).toFixed(2)+'%';
 function freq(){if(!R){$('freq').innerHTML='';return}const q=low($('q').value),a=R.U.filter(u=>u.label.includes(q));
 $('freq').innerHTML='<tr><th>語</th><th>頻度</th><th>バンド</th></tr>'+a.slice(0,1000).map(u=>`<tr data-k="${esc(u.key)}"><td class="${u.cov?'':'no'}">${esc(u.label)}</td><td>${u.n}</td><td>${esc(u.band||'なし')}</td></tr>`).join('')+(a.length>1000?'<tr><td colspan="3">上位1000語を表示中。検索で絞り込めます。</td></tr>':'')}
@@ -185,7 +185,7 @@ return`<section><h2>${title}</h2><div class="sc"><table><tr><th>ファイル</th
 function fileTables(){const{bands,groups}=R;return`<section><h2>ファイル別と全体</h2><div class="sc"><table><tr>${HEAD.map(x=>`<th>${x}</th>`).join('')}</tr>${summary().map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div></section>`
 +matrix('ファイル別のバンドtoken率',bands.map(b=>b.n),(d,k)=>d.band[k],k=>bands.find(b=>b.n==k).tok)
 +groups.map((g,i)=>matrix(`ファイル別のtoken率:${esc(g.name)}`,g.rows.map(x=>x.v),(d,k)=>d.col[i][k],k=>g.rows.find(x=>x.v==k).tok)).join('')}
-function tab(r){$('set').hidden=!!r;$('res').hidden=r!==true;$('chk').hidden=r!=='chk';$('t1').className=r?'':'on';$('t2').className=r===true?'on':'';$('t3').className=r==='chk'?'on':''}
+function tab(r){$('set').hidden=!!r;$('res').hidden=r!==true;$('chk').hidden=r!=='chk';$('colp').hidden=r!=='col';$('t1').className=r?'':'on';$('t2').className=r===true?'on':'';$('t3').className=r==='chk'?'on':'';$('t4').className=r==='col'?'on':''}
 // 判定の確認: どの語形がどの規則・リストでまとめられたか
 function why(w,pos,unit){if(unit=='token'||unit=='type')return'表層形';if(G[w])return'手動指定';
 if(unit!='family'){if(AUX[w])return'助動詞・縮約形の規則'}
@@ -215,3 +215,33 @@ const filename=['uncovered_words','covered_words','all_words','by_file'][x]+'.cs
 try{const d=window.claude?.use?await claude.use('downloads'):null;if(d)await d.save({filename,data});else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=filename;a.click()}}catch(err){$('dm').textContent='保存されませんでした。'}};
 function properNouns(T,text){const low_=new Set(),cap=new Map();for(const t of T){const s=text.slice(t.a,t.b);if(/^[a-z]/.test(s))low_.add(t.w);else if(/^[A-Z]/.test(s)&&t.w!='i'&&!/^i'/.test(t.w)){const mid=!/(^|[.!?\n]["”')\s]*)$/.test(text.slice(Math.max(0,t.a-6),t.a));cap.set(t.w,cap.get(t.w)||mid||t.pn)}}
 return new Set([...cap].filter(([w,ok])=>ok&&!low_.has(w)).map(x=>x[0]))}
+
+// 共起語分析: ノード語の前後 左L語・右R語 の語を数え、コーパス1でのカバー率を出す
+let CR=null;
+function collocate(){if(!R)throw'先に分析タブで「分析する」を実行してください。';const C=R.ctx,all=$('call').checked,
+nodes=new Set($('cnode').value.split(/[,、\n]+/).map(low).filter(Boolean)),Lw=+$('cl').value,Rw=+$('cr').value,S=Lw+Rw,min=Math.max(1,+$('cmin').value||1);
+if(!nodes.size&&!all)throw'ノード語を入力するか、「コーパス1の全語をノード語にする」を選んでください。';
+const sc=new Map(),sk=w=>{let k=sc.get(w);if(k===undefined){k=C.stem(w,'');sc.set(w,k)}return k};
+const nk=new Set([...nodes].map(sk)),co=new Map(),fk=new Map(),EC=new Map();let nodeF=0,N=0;
+for(const row of R.rows){const ks=[];scan(row,C.phr,(w)=>{if(C.ex.has(w)||C.PN.has(w)||(!C.numOK&&/^\d/.test(w)&&!C.SUP.has(w)))return;ks.push(sk(w))},EC);
+for(const k of ks)fk.set(k,(fk.get(k)||0)+1);N+=ks.length;
+for(let i=0;i<ks.length;i++){if(!(all?C.list.has(ks[i]):nk.has(ks[i])))continue;nodeF++;
+for(let j=Math.max(0,i-Lw),e=Math.min(ks.length-1,i+Rw);j<=e;j++)if(j!==i)co.set(ks[j],(co.get(ks[j])||0)+1)}}
+const ll=(x,e)=>x>0&&e>0?x*Math.log(x/e):0;
+const rows=[...co].filter(([k,O])=>O>=min).map(([k,O])=>{const fc=fk.get(k),E=nodeF*S*fc/N,a=O,b=Math.max(0,nodeF*S-O),c=Math.max(0,fc-O),d=Math.max(0,N-a-b-c),t=a+b+c+d,r1=a+b,r2=c+d,c1=a+c,c2=b+d,ent=C.list.get(k)?.[0];
+return{k,O,fc,mi:Math.log2(O/E),t:(O-E)/Math.sqrt(O),ll:2*(ll(a,r1*c1/t)+ll(b,r1*c2/t)+ll(c,r2*c1/t)+ll(d,r2*c2/t)),cov:!!ent,band:ent?.b.n||''}});
+CR={rows,nodeF,N,Lw,Rw,all,nodes:[...nodes]};renderCol()}
+function renderCol(){if(!CR)return;const{rows,nodeF,N}=CR,key=$('csort').value,ord=[...rows].sort((a,b)=>b[key]-a[key]),pc2=(a,b)=>pc(a,b);
+const tokAll=rows.reduce((s,r)=>s+r.O,0),cov=rows.filter(r=>r.cov),tokCov=cov.reduce((s,r)=>s+r.O,0),seen=new Set(cov.map(r=>r.k));
+const bt=R.bands.map(b=>{const m=cov.filter(r=>r.band==b.n);return`<tr><td>${esc(b.n)}</td><td>${m.reduce((s,r)=>s+r.O,0)}</td><td>${pc2(m.reduce((s,r)=>s+r.O,0),tokAll)}</td><td>${m.length}</td><td>${pc2(m.length,rows.length)}</td><td>${pc2([...b.keys].filter(k=>seen.has(k)).length,b.keys.size)}</td></tr>`}).join('');
+const f=x=>Number.isFinite(x)?x.toFixed(2):'-';
+$('cres').innerHTML=`<section><h2>共起語のカヴァレッジ</h2><div class="big">${pc2(tokCov,tokAll)}</div><div>共起token ${tokCov} / ${tokAll}(種類では ${pc2(cov.length,rows.length)}、${cov.length} / ${rows.length})</div>
+<div class="mu">ノード語の出現 ${nodeF} 回、範囲は左${CR.Lw}語・右${CR.Rw}語、全体 ${N} 語。コーパス1の ${R.ctx.list.size} 語のうち ${seen.size} 語が共起語として出現(${pc2(seen.size,R.ctx.list.size)})。</div></section>
+<section><h2>バンド別</h2><div class="sc"><table><tr><th>バンド</th><th>共起token数</th><th>token率</th><th>共起語の種類</th><th>種類率</th><th>リスト使用率</th></tr>${bt}<tr class="no"><td>未カバー</td><td>${tokAll-tokCov}</td><td>${pc2(tokAll-tokCov,tokAll)}</td><td>${rows.length-cov.length}</td><td>${pc2(rows.length-cov.length,rows.length)}</td><td></td></tr></table></div></section>
+<section><h2>共起語の一覧</h2><button id="cexp">CSVで出力</button><div class="sc"><table><tr><th>共起語</th><th>共起頻度</th><th>全体の頻度</th><th>MI</th><th>t値</th><th>LL</th><th>バンド</th></tr>${ord.slice(0,1000).map(r=>`<tr><td class="${r.cov?'':'no'}">${esc(r.k)}</td><td>${r.O}</td><td>${r.fc}</td><td>${f(r.mi)}</td><td>${f(r.t)}</td><td>${f(r.ll)}</td><td>${esc(r.band||'なし')}</td></tr>`).join('')}</table></div></section>`;applyLang()}
+async function saveCSV(filename,table){const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};const data='\ufeff'+table.map(r=>r.map(q).join(',')).join('\r\n');
+try{const d=window.claude?.use?await claude.use('downloads'):null;if(d)await d.save({filename,data});else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=filename;a.click()}}catch(e){$('cmsg').textContent='保存されませんでした。'}}
+$('t4').onclick=()=>tab('col');
+$('crun').onclick=()=>{$('cmsg').textContent='分析中…';setTimeout(()=>{try{collocate();$('cmsg').textContent=''}catch(e){$('cmsg').textContent=typeof e=='string'?e:'分析できませんでした:'+e.message}},30)};
+$('csort').onchange=renderCol;
+$('cres').onclick=e=>{if(e.target.id=='cexp'&&CR)saveCSV('collocates.csv',[['collocate','co-frequency','frequency','MI','t','LL','covered','band'],...CR.rows.map(r=>[r.k,r.O,r.fc,r.mi,r.t,r.ll,r.cov?'yes':'no',r.band])])};
