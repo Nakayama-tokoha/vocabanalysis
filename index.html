@@ -28,10 +28,13 @@
 <div id="colp" hidden><section><h2>共起語分析</h2>
 <p>ノード語(改行かカンマ区切り)<textarea id="cnode"></textarea></p>
 <label><input type="checkbox" id="call"> コーパス1の全語をノード語にする</label>
-<label>範囲 左 <input id="cl" type="number" min="0" value="4" style="width:60px"> 右 <input id="cr" type="number" min="0" value="4" style="width:60px"></label>
-<label>最小共起頻度 <input id="cmin" type="number" min="1" value="1" style="width:70px"></label>
-<label>並べ替え <select id="csort"><option value="O">頻度</option><option value="mi">MI</option><option value="t">t値</option><option value="ll">LL</option></select></label>
-<p class="mu">分析タブで「分析する」を実行したあとに使います。単位・除外語・数字・固有名詞の設定は分析と同じです。lemmaは品詞を区別しません。</p>
+<label>範囲 左 <input id="cl" type="number" min="0" value="5" style="width:60px"> 右 <input id="cr" type="number" min="0" value="5" style="width:60px"></label>
+<p><label>最小共起頻度 <input id="cmin" type="number" min="1" value="1" style="width:70px"></label>
+<label>または1000万語あたり <input id="cmin10" type="number" min="0" value="0" style="width:70px"> 以上</label>
+<label>logDice <input id="cld" type="number" step="0.5" value="-99" style="width:70px"> 以上</label>
+<label><input type="checkbox" id="cdir"> 方向性: ノード語が共起語を引き寄せる組だけ(ΔP)</label></p>
+<label>並べ替え <select id="csort"><option value="ld">logDice</option><option value="O">共起頻度</option><option value="mi">MI</option><option value="t">t値</option><option value="ll">LL</option><option value="dp12">ΔP(共起語|ノード語)</option><option value="dpv">DP(分布の偏り、小さいほど均等)</option></select></label>
+<p class="mu">分析タブで「分析する」を実行したあとに使います。単位・除外語・数字・固有名詞の設定は分析と同じです。lemmaは品詞を区別しません。論文の設定は、範囲5・1000万語あたり30以上・logDice 5以上・方向性にチェックです。</p>
 <button id="crun">共起語を分析</button> <span id="cmsg" class="no"></span></section><div id="cres"></div></div>
 <section id="kw" hidden><h2 id="kt"></h2><div class="sc"><table id="kwic"></table></div></section>
 </main>
