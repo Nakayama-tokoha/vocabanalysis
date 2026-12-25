@@ -25,10 +25,15 @@
 </div>
 <div id="res" hidden><section>まだ結果はありません。設定タブで2つのファイルを選び「分析する」を押してください。</section></div>
 <div id="chk" hidden></div>
-<div id="colp" hidden><section><h2>共起語分析</h2>
+<div id="colp" hidden><section><h2>共起語の範囲</h2><label>左 <input id="cl" type="number" min="0" value="5" style="width:60px"> 語 右 <input id="cr" type="number" min="0" value="5" style="width:60px"> 語</label>
+<div class="mu">以下の2つの分析に共通です。分析タブで「分析する」を実行したあとに使います。単位・除外語・数字・固有名詞の設定は分析と同じです。</div></section>
+<section><h2>共起語リストによるカヴァレッジ</h2><input type="file" id="f3" accept=".csv,.xlsx,.txt"><div id="o3"></div>
+<label><input type="checkbox" id="cord"> ペアの順序を問わない(A-B と B-A を同じとみなす)</label>
+<div class="mu">リストは「ノード語」と「共起語」の2列で指定します(TXTは1行に2語、タブ・カンマ・空白区切り)。ノード語の前後の範囲に、リストの共起語が現れると、その2語をカバーされたと数えます。</div>
+<button id="lrun">リストで分析</button> <span id="lmsg" class="no"></span></section><div id="lres"></div>
+<div id="colp" hidden><section><h2>共起語を探す分析(logDice・ΔP)</h2>
 <p>ノード語(改行かカンマ区切り)<textarea id="cnode"></textarea></p>
 <label><input type="checkbox" id="call"> コーパス1の全語をノード語にする</label>
-<label>範囲 左 <input id="cl" type="number" min="0" value="5" style="width:60px"> 右 <input id="cr" type="number" min="0" value="5" style="width:60px"></label>
 <p><label>最小共起頻度 <input id="cmin" type="number" min="1" value="1" style="width:70px"></label>
 <label>または1000万語あたり <input id="cmin10" type="number" min="0" value="0" style="width:70px"> 以上</label>
 <label>logDice <input id="cld" type="number" step="0.5" value="-99" style="width:70px"> 以上</label>
