@@ -64,6 +64,29 @@ DP(分布の偏り、小さいほど均等)|DP (dispersion; lower = more even)
 方向|Direction
 出現ファイル数|Files with pair
 出現行数|Rows with pair
+共起語の範囲|Collocation window
+語 右|words, right
+語|words
+以下の2つの分析に共通です。分析タブで「分析する」を実行したあとに使います。単位・除外語・数字・固有名詞の設定は分析と同じです。|Shared by the two analyses below. Run Analyze first. Unit, exclusions, numbers and proper nouns follow the analysis settings.
+共起語リストによるカヴァレッジ|Coverage by a collocation list
+ペアの順序を問わない(A-B と B-A を同じとみなす)|Ignore pair order (treat A-B and B-A as the same)
+リストは「ノード語」と「共起語」の2列で指定します(TXTは1行に2語、タブ・カンマ・空白区切り)。ノード語の前後の範囲に、リストの共起語が現れると、その2語をカバーされたと数えます。|Give the list as two columns, node and collocate (TXT: two words per line). When a listed collocate appears within the window around the node, both words count as covered.
+リストで分析|Analyze with list
+共起語を探す分析(logDice・ΔP)|Finding collocates (logDice, ΔP)
+ノード語の列|Node column
+共起語の列|Collocate column
+区分の列(任意。レベルなど)|Category column (optional, e.g. level)
+ファイル別|By file
+カバーされた語数|Covered words
+カバー率|Coverage
+区分別|By category
+区分|Category
+ノード語別|By node word
+組の一覧|Pair list
+文書に現れた組(CSV)|Pairs found (CSV)
+現れなかった組(CSV)|Pairs not found (CSV)
+すべて(CSV)|All (CSV)
+出現回数|Occurrences
 語彙カヴァレッジ分析|Vocabulary Coverage Analyzer
 設定|Settings
 分析結果|Results
