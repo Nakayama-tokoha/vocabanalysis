@@ -29,7 +29,8 @@
 <div class="mu">以下の2つの分析に共通です。分析タブで「分析する」を実行したあとに使います。単位・除外語・数字・固有名詞の設定は分析と同じです。</div></section>
 <section><h2>共起語リストによるカヴァレッジ</h2><input type="file" id="f3" accept=".csv,.xlsx,.txt"><div id="o3"></div>
 <label><input type="checkbox" id="cord"> ペアの順序を問わない(A-B と B-A を同じとみなす)</label>
-<div>3語以上の表現: <label><input type="radio" name="cmode" value="win" checked> 範囲内にすべてある(順不同)</label> <label><input type="radio" name="cmode" value="seq"> 連続した並び(語順どおり)</label></div>
+<div>照合方法: <label><input type="radio" name="cmode" value="win" checked> 範囲内にすべてある(順不同)</label> <label><input type="radio" name="cmode" value="seq"> 連続した並び(語順どおり)</label></div>
+<div>連続した並びで照合する区分(区分の列の値。カンマ区切り。空欄なら上の設定に従う): <input id="cseqt" placeholder="phrase" style="width:200px"></div>
 <div class="mu">リストは「ノード語」と「共起語」の2列で指定します。3語以上の表現は「追加の語の列」で指定するか、1つのセルに空白で区切って書きます(TXTは1行に語を並べる。1語目がノード語)。ノード語の前後の範囲に、リストの共起語が現れると、その2語をカバーされたと数えます。</div>
 <button id="lrun">リストで分析</button> <span id="lmsg" class="no"></span></section><div id="lres"></div>
 <div id="colp" hidden><section><h2>共起語を探す分析(logDice・ΔP)</h2>
