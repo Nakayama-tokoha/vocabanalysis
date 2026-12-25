@@ -28,7 +28,7 @@ try{const buf=await f.arrayBuffer();
 if(/\.txt$/i.test(f.name)){files[n]={text:dec(buf)};R=null;OV={};o.textContent='読み込みました';applyLang();return}
 const wb=/\.csv$/i.test(f.name)?csvBook(dec(buf)):XLSX.read(buf);
 files[n]={wb};o.innerHTML=`<label>シート <select id="s${n}">${wb.SheetNames.map(s=>`<option>${esc(s)}</option>`).join('')}</select></label><label><input type="checkbox" id="h${n}" checked> 1行目は見出し</label><label>語の列 <select id="c${n}"></select></label>${n==1?'<label>品詞の列(任意) <select id="p1"></select></label>':''}`;
-const cols=()=>{R=null;OV={};const r=rows(n,true)[0]||[],len=maxLen(rows(n,true));const op=Array.from({length:len},(_,i)=>`<option value="${i}">${esc($('h'+n).checked&&r[i]||'列'+(i+1))}</option>`).join('');
+const cols=()=>{R=null;OV={};const r=sheetRows(n,true)[0]||[],len=maxLen(sheetRows(n,true));const op=Array.from({length:len},(_,i)=>`<option value="${i}">${esc($('h'+n).checked&&r[i]||'列'+(i+1))}</option>`).join('');
 $('c'+n).innerHTML=(n==2?'<option value="-1">すべての列</option>':'')+op;if(n==1)$('p1').innerHTML='<option value="-1">指定しない</option>'+op};
 const attrs=()=>{if(n==1){$('at').innerHTML=[...$('c1').options].map(x=>`<label><input type="checkbox" value="${x.value}"> ${x.innerHTML}</label>`).join('')}};
 $('s'+n).onchange=$('h'+n).onchange=()=>{cols();attrs();applyLang()};cols();if(n==1){o.insertAdjacentHTML('beforeend','<p>集計したい列(列の値ごとのカバー率)</p><div id="at"></div>');attrs()}applyLang()}catch(x){o.textContent='読み込めませんでした。ファイル形式を確認してください。('+(x?.message||x)+')'}}}
@@ -49,7 +49,7 @@ const m=new Map();for(const r of rs){const v=String(r[g]??'').trim()||'(空)';if
 return[...m].map(([v,a])=>({name:`${f.name} [${v}]`,rows:a}))}})
 }catch(x){box.append('読み込めませんでした。このファイルは分析に含まれません。('+(x?.message||x)+')')}}
 if(list.length)files[2]={list};applyLang()};
-function rows(n,all){const r=gridOf(files[n].wb,$('s'+n).value);return all||!$('h'+n).checked?r:r.slice(1)}
+function sheetRows(n,all){const r=gridOf(files[n].wb,$('s'+n).value);return all||!$('h'+n).checked?r:r.slice(1)}
 const dict=o=>Object.assign(Object.create(null),o); // constructor などの語で誤動作しない表
 const IRR=dict();('be:am,is,are,was,were,been,being|have:has,had,having|do:does,did,done,doing|go:goes,went,gone|say:said|make:made|take:took,taken|come:came|see:saw,seen|know:knew,known|get:got,gotten|give:gave,given|find:found|think:thought|tell:told|become:became|leave:left|feel:felt|bring:brought|begin:began,begun|keep:kept|hold:held|write:wrote,written|stand:stood|hear:heard|mean:meant|meet:met|run:ran|pay:paid|sit:sat|speak:spoke,spoken|lead:led|read:reads|grow:grew,grown|lose:lost|fall:fell,fallen|send:sent|build:built|understand:understood|draw:drew,drawn|break:broke,broken|spend:spent|buy:bought|teach:taught|catch:caught|choose:chose,chosen|eat:ate,eaten|drive:drove,driven|child:children|man:men|woman:women|person:people|foot:feet|tooth:teeth|mouse:mice|good:better,best|bad:worse,worst').split('|').forEach(x=>{const[b,f]=x.split(':');f.split(',').forEach(w=>IRR[w]=b)});
 let V=new Set(),G=dict();
@@ -118,7 +118,7 @@ function P(s){const m=low(s);return/^v|動/.test(m)?'Verb':/^n|名/.test(m)?'Nou
 function analyze(){if(!files[1]||!files[2])throw'コーパス1と2の両方を選んでください。';
 const unit=$('unit').value;let L=[];const A=files[1].wb?[...document.querySelectorAll('#at input:checked')].map(x=>+x.value):[];
 const names=A.map(c=>$('c1').options[[...$('c1').options].findIndex(o=>+o.value===c)].textContent);
-if(files[1].wb){const c=+$('c1').value,p=+$('p1').value;L=rows(1).map((r,i)=>({v:A.map(c=>String(r[c]??'').trim()),w:low(String(r[c]??'')),pos:p<0?'':P(String(r[p])),rank:i+1}))}
+if(files[1].wb){const c=+$('c1').value,p=+$('p1').value;L=sheetRows(1).map((r,i)=>({v:A.map(c=>String(r[c]??'').trim()),w:low(String(r[c]??'')),pos:p<0?'':P(String(r[p])),rank:i+1}))}
 else L=files[1].text.split(/[\r\n,;\t]+/).filter(x=>x.trim()).map((x,i)=>({w:low(x),rank:i+1}));
 L=L.filter(x=>x.w);
 // supplementary list: 分母に残したまま、カバー語として数える(コーパス1にある語はコーパス1を優先)
