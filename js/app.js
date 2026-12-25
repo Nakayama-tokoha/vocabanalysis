@@ -284,21 +284,21 @@ $('s3').onchange=$('h3').onchange=cols;cols()}catch(x){o.textContent='読み込�
 let LR=null;
 function listCoverage(){if(!R)throw'先に分析タブで「分析する」を実行してください。';if(!files[3])throw'共起語リストのファイルを選んでください。';
 const S=seq(),Lw=+$('cl').value,Rw=+$('cr').value,both=$('cord').checked,seqMode=document.querySelector('input[name=cmode]:checked').value=='seq',{ids,n,vid,fk,rowDoc,N,V}=S,nd=R.docs.length;
-const g=gridOf(files[3].wb,$('s3').value).slice($('h3').checked?1:0),a=+$('c3a').value,b=+$('c3b').value,l=+$('c3l').value,xs=[...document.querySelectorAll('#c3x input:checked')].map(x=>+x.value).sort((p,q)=>p-q);
+const g=gridOf(files[3].wb,$('s3').value).slice($('h3').checked?1:0),a=+$('c3a').value,b=+$('c3b').value,l=+$('c3l').value,seqTypes=new Set($('cseqt').value.split(/[,、]+/).map(low).filter(Boolean)),xs=[...document.querySelectorAll('#c3x input:checked')].map(x=>+x.value).sort((p,q)=>p-q);
 // 1. リストの表現(2語以上)を、分析と同じ単位(token/lemma/flemma/word family)にそろえる
 const ents=new Map();let skipped=0;
 for(const r of g){const ws=[a,b,...xs].flatMap(c=>low(String(r[c]??'')).split(/\s+/)).filter(Boolean);if(ws.length<2){skipped++;continue}
-const ks=ws.map(S.sk);let key=ks.join('\t');if(both&&ws.length==2&&ks[1]<ks[0])key=ks[1]+'\t'+ks[0];
-if(!ents.has(key)){const ii=ks.map(k=>vid.get(k));ents.set(key,{nw:ws[0],cw:ws.slice(1).join(' '),w:ws.length,nk:ks[0],ids:ii,ok:ii.every(x=>x!==undefined),lv:l<0?'':String(r[l]??'').trim(),O:0,R:0,last:-1})}}
+const lv=l<0?'':String(r[l]??'').trim(),sq=seqMode||seqTypes.has(low(lv)),ks=ws.map(S.sk);let key=ks.join('\t');if(both&&ws.length==2&&!sq&&ks[1]<ks[0])key=ks[1]+'\t'+ks[0];
+if(!ents.has(key)){const ii=ks.map(k=>vid.get(k));ents.set(key,{nw:ws[0],cw:ws.slice(1).join(' '),w:ws.length,nk:ks[0],ids:ii,ok:ii.every(x=>x!==undefined),seq:sq,lv,O:0,R:0,last:-1})}}
 const nodeMap=new Map(),multi=new Map(),has=new Uint8Array(V),reg=(x,y,e,rev)=>{if(!nodeMap.has(x))nodeMap.set(x,new Map());if(!nodeMap.get(x).has(y)){nodeMap.get(x).set(y,{e,rev});has[x]=1}};
-for(const e of ents.values()){if(!e.ok)continue;if(e.w==2){reg(e.ids[0],e.ids[1],e,false);if(both)reg(e.ids[1],e.ids[0],e,true)}else{if(!multi.has(e.ids[0]))multi.set(e.ids[0],[]);multi.get(e.ids[0]).push(e);has[e.ids[0]]=1}}
+for(const e of ents.values()){if(!e.ok)continue;if(e.w==2&&!e.seq){reg(e.ids[0],e.ids[1],e,false);if(both)reg(e.ids[1],e.ids[0],e,true)}else{if(!multi.has(e.ids[0]))multi.set(e.ids[0],[]);multi.get(e.ids[0]).push(e);has[e.ids[0]]=1}}
 // 2. 文書を走査し、ノード語の範囲内にリストの共起語があれば、その語をすべてカバーされたと数える
 const cov=new Uint8Array(n),seen=new Int32Array(V),hit=new Int32Array(V),cnt=(e,row)=>{e.O++;if(e.last!==row){e.last=row;e.R++}};
 for(let i=0,row=-1;i<n;i++){const id=ids[i];if(id<0){row++;continue}if(!has[id])continue;seen[id]++;let h=false;
 const lo=Math.max(0,i-Lw),hi=Math.min(n-1,i+Rw),m=nodeMap.get(id),mu=multi.get(id);
 if(m){const f=j=>{const x=m.get(ids[j]);if(!x)return;h=true;cov[i]=1;cov[j]=1;if(!x.rev)cnt(x.e,row)};for(let j=i-1;j>=lo&&ids[j]>=0;j--)f(j);for(let j=i+1;j<=hi&&ids[j]>=0;j++)f(j)}
 if(mu)for(const e of mu){const k=e.ids.length;
-if(seqMode){let ok=true;for(let t=1;t<k&&ok;t++)ok=ids[i+t]===e.ids[t];if(ok){for(let t=0;t<k;t++)cov[i+t]=1;cnt(e,row);h=true}}
+if(e.seq){let ok=true;for(let t=1;t<k&&ok;t++)ok=ids[i+t]===e.ids[t];if(ok){for(let t=0;t<k;t++)cov[i+t]=1;cnt(e,row);h=true}}
 else{const need=new Map(),pos=new Map();for(let t=1;t<k;t++)need.set(e.ids[t],(need.get(e.ids[t])||0)+1);
 for(let j=i-1;j>=lo&&ids[j]>=0;j--)if(need.has(ids[j])){if(!pos.has(ids[j]))pos.set(ids[j],[]);pos.get(ids[j]).push(j)}
 for(let j=i+1;j<=hi&&ids[j]>=0;j++)if(need.has(ids[j])){if(!pos.has(ids[j]))pos.set(ids[j],[]);pos.get(ids[j]).push(j)}
@@ -311,11 +311,11 @@ const E=[...ents.values()],found=E.filter(e=>e.O>0),lv=new Map();
 for(const e of E){const k=e.lv||'(区分なし)';if(!lv.has(k))lv.set(k,{k,n:0,f:0,O:0});const x=lv.get(k);x.n++;if(e.O>0)x.f++;x.O+=e.O}
 const nodes=new Map();for(const e of E){const id=e.ids[0];if(!nodes.has(e.nk))nodes.set(e.nk,{k:e.nk,n:0,f:0,O:0,fn:id===undefined?0:fk[id],seen:id===undefined?0:seen[id],hit:id===undefined?0:hit[id]});const x=nodes.get(e.nk);x.n++;if(e.O>0)x.f++;x.O+=e.O}
 const nodeSeen=[...nodes.values()].reduce((s,x)=>s+x.seen,0),nodeHit=[...nodes.values()].reduce((s,x)=>s+x.hit,0);
-LR={E,found:found.length,sumO:E.reduce((s,e)=>s+e.O,0),covTok,N,tot,cd,lv:[...lv.values()],nodes:[...nodes.values()],nodeSeen,nodeHit,Lw,Rw,both,skipped,multi:E.filter(e=>e.w>2).length,seqMode};renderList()}
+LR={E,found:found.length,sumO:E.reduce((s,e)=>s+e.O,0),covTok,N,tot,cd,lv:[...lv.values()],nodes:[...nodes.values()],nodeSeen,nodeHit,Lw,Rw,both,skipped,multi:E.filter(e=>e.w>2&&!e.seq).length,nseq:E.filter(e=>e.seq).length};renderList()}
 function renderList(){if(!LR)return;const x=LR,p=pc;
 const fd=x.E.length;
 $('lres').innerHTML=`<section><h2>共起語リストによるカヴァレッジ</h2><div class="big">${p(x.covTok,x.N)}</div><div>リストの共起(ノード語と共起語の組)に含まれる語の数 ${x.covTok} / ${x.N} 語</div>
-<div class="mu">リストの ${fd} 組のうち、文書に現れた組 ${x.found}(${p(x.found,fd)})、共起の出現回数 ${x.sumO}。リストのノード語が現れた ${x.nodeSeen} 回のうち、リストの共起語を伴った回数 ${x.nodeHit}(${p(x.nodeHit,x.nodeSeen)})。範囲は左${x.Lw}語・右${x.Rw}語。${x.multi?`<br>3語以上の表現 ${x.multi} 件(${x.seqMode?'連続した並び':'範囲内にすべてある(順不同)'}で照合)。`:''}${x.skipped?`<br>2語に満たない行 ${x.skipped} 件は読み飛ばしました。`:''}</div></section>
+<div class="mu">リストの ${fd} 組のうち、文書に現れた組 ${x.found}(${p(x.found,fd)})、共起の出現回数 ${x.sumO}。リストのノード語が現れた ${x.nodeSeen} 回のうち、リストの共起語を伴った回数 ${x.nodeHit}(${p(x.nodeHit,x.nodeSeen)})。範囲は左${x.Lw}語・右${x.Rw}語。${x.nseq?`<br>連続した並びで照合した表現 ${x.nseq} 件。`:''}${x.multi?`<br>範囲内にすべてある(順不同)で照合した3語以上の表現 ${x.multi} 件。`:''}${x.skipped?`<br>2語に満たない行 ${x.skipped} 件は読み飛ばしました。`:''}</div></section>
 <section><h2>ファイル別</h2><div class="sc"><table><tr><th>ファイル</th><th>語数</th><th>カバーされた語数</th><th>カバー率</th></tr>${R.docs.map((d,i)=>`<tr><td>${esc(d.name)}</td><td>${x.tot[i]}</td><td>${x.cd[i]}</td><td>${p(x.cd[i],x.tot[i])}</td></tr>`).join('')}<tr><td>全体</td><td>${x.N}</td><td>${x.covTok}</td><td>${p(x.covTok,x.N)}</td></tr></table></div></section>
 ${x.lv.length>1?`<section><h2>区分別</h2><div class="sc"><table><tr><th>区分</th><th>リストの組数</th><th>文書に現れた組</th><th>割合</th><th>出現回数</th></tr>${x.lv.map(v=>`<tr><td>${esc(v.k)}</td><td>${v.n}</td><td>${v.f}</td><td>${p(v.f,v.n)}</td><td>${v.O}</td></tr>`).join('')}</table></div></section>`:''}
 <section><h2>ノード語別</h2><button data-l="nodes">CSVで出力</button><div class="sc"><table><tr><th>ノード語</th><th>リストの共起語数</th><th>文書に現れた組</th><th>共起の出現回数</th><th>ノード語の頻度</th><th>共起語を伴った割合</th></tr>${[...x.nodes].sort((a,b)=>b.O-a.O).slice(0,1000).map(v=>`<tr><td>${esc(v.k)}</td><td>${v.n}</td><td>${v.f}</td><td>${v.O}</td><td>${v.fn}</td><td>${p(v.hit,v.seen)}</td></tr>`).join('')}</table></div></section>

@@ -87,7 +87,8 @@ DP(分布の偏り、小さいほど均等)|DP (dispersion; lower = more even)
 現れなかった組(CSV)|Pairs not found (CSV)
 すべて(CSV)|All (CSV)
 出現回数|Occurrences
-3語以上の表現:|Expressions of 3+ words:
+照合方法:|Matching:
+連続した並びで照合する区分(区分の列の値。カンマ区切り。空欄なら上の設定に従う):|Categories to match as a consecutive sequence (values of the category column, comma-separated; blank = follow the setting above):
 範囲内にすべてある(順不同)|All within the window (any order)
 連続した並び(語順どおり)|Consecutive sequence (in order)
 追加の語の列(3語以上の表現)|Extra word columns (3+ word expressions)
