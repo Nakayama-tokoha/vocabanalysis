@@ -17,6 +17,9 @@
 <label>縮約形 <select id="con"><option value="1">1語(don’t)</option><option value="2">2語(do + not)</option></select></label>
 <label>単位 <select id="unit"><option>token</option><option>type</option><option value="lemma">lemma</option><option value="flemma">flemma</option><option value="family">word family</option></select></label>
 <label><input type="checkbox" id="num"> 数字を含める</label><label><input type="checkbox" id="prop" checked> 固有名詞を含める(自動判定)</label>
+<p>語の置き換え(1行に1つ。例: gonna = going to。置き換えた語は、2語として数えます)<textarea id="repl">gonna = going to
+wanna = want to
+gotta = got to</textarea></p>
 <p>除外する語(改行かカンマ区切り)<textarea id="ex"></textarea></p>
 <p>supplementary list(カバー語として扱う語。改行かカンマ区切り)<textarea id="sup"></textarea></p>
 <p>1語として扱う複数語(1行に1つ)<textarea id="mw" placeholder="New York&#10;as well as"></textarea></p>
