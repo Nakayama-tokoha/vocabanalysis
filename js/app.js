@@ -137,21 +137,21 @@ G=dict();$('grp').value.split('\n').forEach(l=>{const[h,m]=l.split(/[:：]/);if(
 const LT=L.flatMap(x=>(x.w.includes(' ')?[x.w]:expand(x.w)).map(w=>({...x,w})));
 const prop=$('prop').checked,numOK=$('num').checked,needTag=(unit=='lemma'||unit=='flemma'||!prop)&&!!window.nlp&&!!text,tagged=needTag&&(unit=='lemma'||unit=='flemma');
 // 語形(+品詞)ごとに頻度を集計。KWIC用に出現位置は先頭100件だけ保持する
-const OLIM=end0<=5e6?1e9:200,REC=new Map(),FLG=new Map(),nd=docs.length; // 小さな文書は全出現位置を保持
+const eachDoc=(r,fn)=>{if(nd===1)fn(r.tot,0);else for(let k=0;k<r.dj.length;k++)fn(r.dc[k],r.dj[k])},OLIM=end0<=5e6?1e9:200,REC=new Map(),FLG=new Map(),nd=docs.length; // 小さな文書は全出現位置を保持
 let di=0;
 const add=(t,src,base)=>{const w=t.w;if(ex.has(w)||(!numOK&&/^\d/.test(w)&&!SUP.has(w)))return;
 if(OV[base+t.a])t.pos=OV[base+t.a];if(PRON[w]||PFAM[w])t.pos='Pronoun';if(/^(this|these|that|those)$/.test(w)&&/^(Pronoun|Determiner)$/.test(t.pos))t.pos='Determiner';
 const c=src.charCodeAt(t.a);let f=FLG.get(w)||0;
 if((c>96&&c<123)||(c>222&&c!=247))f|=1;else if(((c>64&&c<91)||(c>191&&c<223&&c!=215))&&w!='i'&&!/^i'/.test(w)&&(t.pn||!/(^|[.!?\n]["”')\s]*)$/.test(src.slice(Math.max(0,t.a-6),t.a))))f|=2;FLG.set(w,f);
 while(di<nd-1&&base+t.a>=docs[di].b)di++;
-const key=w+'|'+(t.pos||'');let r=REC.get(key);if(!r){r={w,pos:t.pos||'',n:new Array(nd).fill(0),o:[]};REC.set(key,r)}
-r.n[di]++;if(r.o.length<OLIM*2)r.o.push(base+t.a,base+t.b)};
+const key=w+'|'+(t.pos||'');let r=REC.get(key);if(!r){r={w,pos:t.pos||'',tot:0,dj:[],dc:[],o:[]};REC.set(key,r)}
+r.tot++;if(nd>1){const q=r.dj.length;if(q&&r.dj[q-1]===di)r.dc[q-1]++;else{r.dj.push(di);r.dc.push(1)}}if(r.o.length<OLIM*2)r.o.push(base+t.a,base+t.b)};
 if(needTag){const T=[];scan(text,phr,(w,a,b)=>T.push({w,a,b}));T.k=0;tag(text,T);T.forEach(t=>add(t,text,0))}
 else{const EC=new Map();for(let i=0;i<rows.length;i++){const r=rows[i],base=starts[i];scan(r,phr,(w,a,b)=>add({w,a,b,pos:''},r,base),EC)}}
 V=new Set([...LT.map(x=>x.w),...[...REC.values()].map(r=>r.w)]);
 let PN=[],RECS=[...REC.values()];
 if(!prop){const S=new Set([...FLG].filter(([w,f])=>(f&2)&&!(f&1)).map(x=>x[0]));SUP.forEach(w=>S.delete(w));PN=[...S];RECS=RECS.filter(r=>!S.has(r.w))}
-const N=RECS.reduce((s,r)=>s+r.n.reduce((a,b)=>a+b,0),0);
+const N=RECS.reduce((s,r)=>s+r.tot,0);
 const stem=(w,pos)=>unit=='family'?(PRON[w]||PFAM[w]||DEM[w]||(KEEP.has(w)?w:family(FL.map.get(w)?.[0]||w))):unit=='lemma'?lemmaOf(w,pos):unit=='flemma'?flemmaOf(w,pos):w;
 const band=rank=>{const c=$('bands').value.split('\n').map(l=>l.match(/(\d+)\s*[-~〜～–]\s*(\d+)\s*[:：]?\s*(.*)/)).filter(Boolean);
 if(c.length){const m=c.find(m=>rank>=+m[1]&&rank<=+m[2]);return m?{o:+m[1],n:m[3]||m[1]+'-'+m[2]}:{o:1e9,n:'範囲外'}}
@@ -160,15 +160,16 @@ const list=new Map(),bands=new Map();for(const x of LT){const k=stem(x.w,x.pos),
 if(!bands.has(b.n))bands.set(b.n,{...b,keys:new Set(),hit:new Set(),tok:0,u:0})}
 for(const[k,a]of list){a.sort((x,y)=>x.b.o-y.b.o);a.forEach(e=>bands.get(e.b.n).keys.add(k))}
 const M=new Map();for(const r of RECS){const k=stem(r.w,r.pos),key=unit=='lemma'?k+'|'+(r.pos||'Other'):k;let u=M.get(key);
-if(!u){const e=list.get(k)?.find(e=>unit!='lemma'||!e.pos||e.pos==r.pos);u={key,k,label:unit=='lemma'?`${k} (${r.pos||'Other'})`:k,n:0,recs:[],forms:new Set(),band:e?.b.n||'',cov:!!e,v:e?e.v||[]:[]};M.set(key,u)}u.n+=r.n.reduce((a,b)=>a+b,0);u.forms.add(r.w);u.recs.push(r)}
+if(!u){const e=list.get(k)?.find(e=>unit!='lemma'||!e.pos||e.pos==r.pos);u={key,k,label:unit=='lemma'?`${k} (${r.pos||'Other'})`:k,n:0,recs:[],forms:new Set(),band:e?.b.n||'',cov:!!e,v:e?e.v||[]:[]};M.set(key,u)}u.n+=r.tot;u.forms.add(r.w);u.recs.push(r)}
 const U=[...M.values()].sort((a,b)=>b.n-a.n||a.key.localeCompare(b.key));
 for(const u of U)if(u.cov){const b=bands.get(u.band);b.tok+=u.n;b.u++;b.hit.add(u.k)}
 const groups=names.map((name,i)=>{const m=new Map(),get=v=>{v=v||'-';if(!m.has(v))m.set(v,{v,keys:new Set(),hit:new Set(),tok:0,u:0});return m.get(v)};
 for(const[k,a]of list)a.forEach(e=>get(e.v?.[i]).keys.add(k));for(const u of U)if(u.cov){const x=get(u.v[i]);x.tok+=u.n;x.u++;x.hit.add(u.k)}return{name,rows:[...m.values()]}});
-docs.forEach((d,i)=>{d.N=0;d.ct=0;d.freq=new Map();d.band=dict();d.col=names.map(()=>dict())});
-for(const u of U)for(const r of u.recs)r.n.forEach((c,i)=>{if(!c)return;const x=docs[i];x.N+=c;x.freq.set(u,(x.freq.get(u)||0)+c);
-if(u.cov){x.ct+=c;x.band[u.band]=(x.band[u.band]||0)+c;names.forEach((_,j)=>{const v=u.v[j]||'-';x.col[j][v]=(x.col[j][v]||0)+c})}});
-for(const d of docs){d.U=d.freq.size;d.cu=[...d.freq.keys()].filter(u=>u.cov).length}
+// 文書ごとの集計。文書が多いとき(200超)は、語ごとの文書別頻度の表は作らない(メモリ節約)
+const wideDocs=nd<=200;docs.forEach(d=>{d.N=0;d.ct=0;d.U=0;d.cu=0;d.freq=new Map();d.band=dict();d.col=names.map(()=>dict())});
+for(const u of U){const tmp=new Map();for(const r of u.recs)eachDoc(r,(c,i)=>tmp.set(i,(tmp.get(i)||0)+c));
+for(const[i,c]of tmp){const x=docs[i];x.N+=c;x.U++;if(wideDocs)x.freq.set(u,c);
+if(u.cov){x.cu++;x.ct+=c;x.band[u.band]=(x.band[u.band]||0)+c;names.forEach((_,j)=>{const v=u.v[j]||'-';x.col[j][v]=(x.col[j][v]||0)+c})}}}
 SEQ=null;R={ctx:{list,stem,ex,numOK,phr,SUP,PN:new Set(PN)},docs,rows,starts,names,groups,PN,unit,U,M,N,tagged,big:OLIM<1e9,bands:[...bands.values()].sort((a,b)=>a.o-b.o)}}
 const pc=(a,b)=>(b?100*a/b:0).toFixed(2)+'%';
 function freq(){if(!R){$('freq').innerHTML='';return}const q=low($('q').value),a=R.U.filter(u=>u.label.includes(q));
@@ -183,8 +184,8 @@ function summary(){const{docs,unit,U,N}=R,all={name:'全体',N,ct:U.reduce((s,u)
 return[...docs,all].map(d=>[d.name,d.N,d.ct,pc(d.ct,d.N),d.U,d.cu,pc(d.cu,d.U),unit=='token'?pc(d.ct,d.N):pc(d.cu,d.U)])}
 const HEAD=['ファイル','token数','カバーtoken数','token率','単位数','カバー単位数','単位率','カヴァレッジ'];
 function matrix(title,keys,get,total){const row=(name,N,f)=>`<tr><td>${esc(name)}</td>${keys.map(k=>`<td>${pc(f(k),N)}</td>`).join('')}</tr>`;
-return`<section><h2>${title}</h2><div class="sc"><table><tr><th>ファイル</th>${keys.map(k=>`<th>${esc(k)}</th>`).join('')}</tr>${R.docs.map(d=>row(d.name,d.N,k=>get(d,k)||0)).join('')}${row('全体',R.N,total)}</table></div></section>`}
-function fileTables(){const{bands,groups}=R;return`<section><h2>ファイル別と全体</h2><div class="sc"><table><tr>${HEAD.map(x=>`<th>${x}</th>`).join('')}</tr>${summary().map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div></section>`
+return`<section><h2>${title}</h2><div class="sc"><table><tr><th>ファイル</th>${keys.map(k=>`<th>${esc(k)}</th>`).join('')}</tr>${R.docs.slice(0,300).map(d=>row(d.name,d.N,k=>get(d,k)||0)).join('')}${row('全体',R.N,total)}</table></div></section>`}
+function fileTables(){const{bands,groups}=R;return`<section><h2>ファイル別と全体</h2>${R.docs.length>300?'<div class="mu">ファイルが多いため、表示は先頭300件と全体です。全件は「ファイル別の結果」のCSVで出力できます。</div>':''}<div class="sc"><table><tr>${HEAD.map(x=>`<th>${x}</th>`).join('')}</tr>${(()=>{const sm=summary();return sm.length>301?[...sm.slice(0,300),sm[sm.length-1]]:sm})().map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div></section>`
 +matrix('ファイル別のバンドtoken率',bands.map(b=>b.n),(d,k)=>d.band[k],k=>bands.find(b=>b.n==k).tok)
 +groups.map((g,i)=>matrix(`ファイル別のtoken率:${esc(g.name)}`,g.rows.map(x=>x.v),(d,k)=>d.col[i][k],k=>g.rows.find(x=>x.v==k).tok)).join('')}
 function tab(r){$('set').hidden=!!r;$('res').hidden=r!==true;$('chk').hidden=r!=='chk';$('colp').hidden=r!=='col';$('t1').className=r?'':'on';$('t2').className=r===true?'on':'';$('t3').className=r==='chk'?'on':'';$('t4').className=r==='col'?'on':''}
@@ -196,7 +197,7 @@ if(unit=='family'){const f=FL.map.get(w)?.[0];return(f?'flemmaリスト':IRR[w]?
 if(unit=='flemma')return IRR[w]?'不規則変化表':FL.map.has(w)?'flemmaリスト':FL.heads.has(w)?'リストの見出し語':'語尾規則';
 if(EL.map.has(w))return'e_lemmaリスト';if(pos=='Noun'||!pos||pos=='Other')return'複数形規則';return IRR[w]?'不規則変化表':'語尾規則'}
 function renderChk(){if(!R){$('chk').innerHTML='';return}const keep=$('chk').querySelector('#only')?.checked??true,q=low($('chk').querySelector('#cq')?.value||'');
-const rows=R.U.filter(u=>(!keep||u.forms.size>1||[...u.forms][0]!==u.k)&&(u.label.includes(q)||[...u.forms].some(f=>f.includes(q)))).slice(0,1000).map(u=>{const cnt=dict();for(const r of u.recs)cnt[r.w]=(cnt[r.w]||0)+r.n.reduce((a,b)=>a+b,0);const pos=u.recs[0].pos;
+const rows=R.U.filter(u=>(!keep||u.forms.size>1||[...u.forms][0]!==u.k)&&(u.label.includes(q)||[...u.forms].some(f=>f.includes(q)))).slice(0,1000).map(u=>{const cnt=dict();for(const r of u.recs)cnt[r.w]=(cnt[r.w]||0)+r.tot;const pos=u.recs[0].pos;
 return`<tr><td>${esc(u.label)}</td><td style="white-space:normal">${Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([w,n])=>{const r=why(w,pos,R.unit);return`${esc(w)} (${n}${stemNow(w,pos)!==w?', '+esc(r):''})`}).join('<br>')}</td></tr>`}).join('');
 $('chk').innerHTML=`<section><h2>判定の確認</h2><label><input type="checkbox" id="only" ${keep?'checked':''}> 見出し語に変換された語だけ表示</label> <input id="cq" placeholder="語を検索" value="${esc(q)}"><div class="sc"><table><tr><th>単位</th><th>語形(頻度, 根拠)</th></tr>${rows}</table></div></section>`;applyLang()}
 const stemNow=(w,pos)=>R.unit=='family'?(PRON[w]||PFAM[w]||DEM[w]||(KEEP.has(w)?w:family(FL.map.get(w)?.[0]||w))):R.unit=='lemma'?lemmaOf(w,pos):R.unit=='flemma'?flemmaOf(w,pos):w;
@@ -212,7 +213,7 @@ $('kwic').onchange=e=>{const a=e.target.dataset.a;if(a==null)return;OV[a]=e.targ
 $('lang').onclick=()=>{LANG=LANG=='ja'?'en':'ja';applyLang()};
 $('res').onclick=async e=>{const x=e.target.dataset.x;if(x==null)return;
 const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
-const table=x=='3'?[HEAD,...summary()]:[['word','frequency','covered','band','forms',...R.names,...R.docs.map(d=>d.name)],...R.U.filter(u=>x=='2'||u.cov==(x=='1')).map(u=>[u.label,u.n,u.cov?'yes':'no',u.band,[...u.forms].join(' '),...u.v,...R.docs.map(d=>d.freq.get(u)||0)])];const data='\ufeff'+table.map(r=>r.map(q).join(',')).join('\r\n');
+const wide=R.docs.length<=200,table=x=='3'?[HEAD,...summary()]:[['word','frequency','covered','band','forms',...R.names,...(wide?R.docs.map(d=>d.name):[])],...R.U.filter(u=>x=='2'||u.cov==(x=='1')).map(u=>[u.label,u.n,u.cov?'yes':'no',u.band,[...u.forms].join(' '),...u.v,...(wide?R.docs.map(d=>d.freq.get(u)||0):[])])];const data='\ufeff'+table.map(r=>r.map(q).join(',')).join('\r\n');
 const filename=['uncovered_words','covered_words','all_words','by_file'][x]+'.csv';
 try{const d=window.claude?.use?await claude.use('downloads'):null;if(d)await d.save({filename,data});else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=filename;a.click()}}catch(err){$('dm').textContent='保存されませんでした。'}};
 function properNouns(T,text){const low_=new Set(),cap=new Map();for(const t of T){const s=text.slice(t.a,t.b);if(/^[a-z]/.test(s))low_.add(t.w);else if(/^[A-Z]/.test(s)&&t.w!='i'&&!/^i'/.test(t.w)){const mid=!/(^|[.!?\n]["”')\s]*)$/.test(text.slice(Math.max(0,t.a-6),t.a));cap.set(t.w,cap.get(t.w)||mid||t.pn)}}
@@ -237,14 +238,14 @@ nodes=$('cnode').value.split(/[,、\n]+/).map(low).filter(Boolean),Lw=+$('cl').v
 min=Math.max(1,+$('cmin').value||1),min10=+$('cmin10').value||0,minLD=+$('cld').value,dirOnly=$('cdir').checked,nd=R.docs.length;
 if(!nodes.length&&!all)throw'ノード語を入力するか、「コーパス1の全語をノード語にする」を選んでください。';
 // 1. 全文を語のID列にする(行の前に -1 を置いて、範囲が行をまたがないようにする)
-const {sk,vid,keys,ids,n,fk,rowDoc,docTok,N,V}=seq();
+const {sk,vid,keys,ids,n,fk,rowDoc,docTok,N,V}=seq(),dist=nd>1&&nd<=64;
 const nodeIds=[...new Set((all?[...C.list.keys()]:nodes.map(sk)).filter(k=>vid.has(k)).map(k=>vid.get(k)))],missing=all?[]:nodes.filter(w=>!vid.has(sk(w)));
 // 2. ノード語を数語ずつまとめて走査し、共起語を数える
 const rows=[],lg=x=>x>0&&Number.isFinite(x)?x:0,ll=(x,e)=>x>0&&e>0?x*Math.log(x/e):0,slotOf=new Int32Array(V).fill(-1);let capped=false,nodeF=0;
 for(let s0=0;s0<nodeIds.length&&!capped;){const batch=[];let cost=0;while(s0<nodeIds.length&&(batch.length<1||cost<1.5e6)){const id=nodeIds[s0++];batch.push(id);cost+=Math.min(fk[id]*S,V)}
 const P=batch.map((id,i)=>{slotOf[id]=i;return{id,m:new Map(),O:[],R:[],L:[],K:[],D:[]}});
 for(let i=0,row=-1;i<n;i++){const id=ids[i];if(id<0){row++;continue}const sl=slotOf[id];if(sl<0)continue;const p=P[sl],doc=rowDoc[row];
-const hit=c=>{let x=p.m.get(c);if(x===undefined){x=p.O.length;p.m.set(c,x);p.O.push(0);p.R.push(0);p.L.push(-1);p.K.push(c);if(nd>1)for(let q=0;q<nd;q++)p.D.push(0)}p.O[x]++;if(p.L[x]!==row){p.L[x]=row;p.R[x]++}if(nd>1)p.D[x*nd+doc]++};
+const hit=c=>{let x=p.m.get(c);if(x===undefined){x=p.O.length;p.m.set(c,x);p.O.push(0);p.R.push(0);p.L.push(-1);p.K.push(c);if(dist)for(let q=0;q<nd;q++)p.D.push(0)}p.O[x]++;if(p.L[x]!==row){p.L[x]=row;p.R[x]++}if(dist)p.D[x*nd+doc]++};
 for(let j=i-1,e=Math.max(0,i-Lw);j>=e&&ids[j]>=0;j--)hit(ids[j]);for(let j=i+1,e=Math.min(n-1,i+Rw);j<=e&&ids[j]>=0;j++)hit(ids[j])}
 for(const p of P){slotOf[p.id]=-1;const fn=fk[p.id];nodeF+=fn;
 for(let x=0;x<p.K.length;x++){const O=p.O[x],c=p.K[x],fc=fk[c];if(O<min||O/N*1e7<min10)continue;
@@ -252,7 +253,7 @@ const ld=14+Math.log2(2*O/(fn+fc));if(ld<minLD)continue;
 const a=O,b=Math.max(0,fn*S-O),cc=Math.max(0,fc-O),d=Math.max(0,N-a-b-cc),t=a+b+cc+d,r1=a+b,r2=cc+d,c1=a+cc,c2=b+d,
 dp12=a/(a+b)-cc/(cc+d),dp21=a/(a+cc)-b/(b+d);if(dirOnly&&dp12<dp21)continue;
 const E=fn*S*fc/N;let rf=0,dpv=NaN,dpn=NaN;
-if(nd>1){let sum=0,mv=1;for(let q=0;q<nd;q++){const dq=p.D[x*nd+q];if(dq>0)rf++;const v=docTok[q]/N;mv=Math.min(mv,v);sum+=Math.abs(dq/O-v)}dpv=sum/2;dpn=mv<1?dpv/(1-mv):NaN}else rf=1;
+if(dist){let sum=0,mv=1;for(let q=0;q<nd;q++){const dq=p.D[x*nd+q];if(dq>0)rf++;const v=docTok[q]/N;mv=Math.min(mv,v);sum+=Math.abs(dq/O-v)}dpv=sum/2;dpn=mv<1?dpv/(1-mv):NaN}else rf=nd>1?NaN:1;
 const ent=C.list.get(keys[c])?.[0];
 rows.push({n:keys[p.id],k:keys[c],O,fn,fc,ld,mi:Math.log2(O/E),t:(O-E)/Math.sqrt(O),ll:2*(ll(a,r1*c1/t)+ll(b,r1*c2/t)+ll(cc,r2*c1/t)+ll(d,r2*c2/t)),dp12,dp21,rf,dpv,dpn,rr:p.R[x],cov:!!ent,band:ent?.b.n||''})}}
 if(rows.length>3e5)capped=true}
@@ -266,7 +267,7 @@ const f=(x,d=2)=>Number.isFinite(x)?x.toFixed(d):'-';
 $('cres').innerHTML=`<section><h2>共起語のカヴァレッジ</h2><div class="big">${pc2(tokCov,tokAll)}</div><div>共起token ${tokCov} / ${tokAll}(共起語の種類では ${pc2(tc,types.size)}、${tc} / ${types.size})</div>
 <div class="mu">ノード語 ${CR.nodes} 語、組 ${rows.length} 件、範囲は左${CR.Lw}語・右${CR.Rw}語、全体 ${N} 語。コーパス1の ${R.ctx.list.size} 語のうち ${seen.size} 語が共起語として出現(${pc2(seen.size,R.ctx.list.size)})。${CR.missing.length?'<br>文書に出現しないノード語: '+esc(CR.missing.join(', ')):''}${CR.capped?'<br>組が多すぎるため途中で打ち切りました。最小頻度などの条件を厳しくしてください。':''}</div></section>
 <section><h2>バンド別</h2><div class="sc"><table><tr><th>バンド</th><th>共起token数</th><th>token率</th><th>共起語の種類</th><th>種類率</th><th>リスト使用率</th></tr>${bt}<tr class="no"><td>未カバー</td><td>${tokAll-tokCov}</td><td>${pc2(tokAll-tokCov,tokAll)}</td><td>${types.size-tc}</td><td>${pc2(types.size-tc,types.size)}</td><td></td></tr></table></div></section>
-<section><h2>共起語の一覧</h2><button id="cexp">CSVで出力</button> <span class="mu">ΔP(共起語|ノード語) が ΔP(ノード語|共起語) 以上なら、ノード語が共起語を引き寄せています。</span><div class="sc"><table><tr><th>ノード語</th><th>共起語</th><th>共起頻度</th><th>ノード語の頻度</th><th>共起語の頻度</th><th>logDice</th><th>MI</th><th>t値</th><th>LL</th><th>ΔP(共起語|ノード語)</th><th>ΔP(ノード語|共起語)</th><th>方向</th><th>出現ファイル数</th><th>DP</th><th>出現行数</th><th>バンド</th></tr>${ord.slice(0,1000).map(r=>`<tr><td>${esc(r.n)}</td><td class="${r.cov?'':'no'}">${esc(r.k)}</td><td>${r.O}</td><td>${r.fn}</td><td>${r.fc}</td><td>${f(r.ld)}</td><td>${f(r.mi)}</td><td>${f(r.t)}</td><td>${f(r.ll)}</td><td>${f(r.dp12,3)}</td><td>${f(r.dp21,3)}</td><td>${r.dp12>=r.dp21?'ノード語→共起語':'共起語→ノード語'}</td><td>${r.rf}/${CR.nd}</td><td>${f(r.dpv,3)}</td><td>${r.rr}</td><td>${esc(r.band||'なし')}</td></tr>`).join('')}</table></div></section>`;applyLang()}
+<section><h2>共起語の一覧</h2><button id="cexp">CSVで出力</button> <span class="mu">ΔP(共起語|ノード語) が ΔP(ノード語|共起語) 以上なら、ノード語が共起語を引き寄せています。</span><div class="sc"><table><tr><th>ノード語</th><th>共起語</th><th>共起頻度</th><th>ノード語の頻度</th><th>共起語の頻度</th><th>logDice</th><th>MI</th><th>t値</th><th>LL</th><th>ΔP(共起語|ノード語)</th><th>ΔP(ノード語|共起語)</th><th>方向</th><th>出現ファイル数</th><th>DP</th><th>出現行数</th><th>バンド</th></tr>${ord.slice(0,1000).map(r=>`<tr><td>${esc(r.n)}</td><td class="${r.cov?'':'no'}">${esc(r.k)}</td><td>${r.O}</td><td>${r.fn}</td><td>${r.fc}</td><td>${f(r.ld)}</td><td>${f(r.mi)}</td><td>${f(r.t)}</td><td>${f(r.ll)}</td><td>${f(r.dp12,3)}</td><td>${f(r.dp21,3)}</td><td>${r.dp12>=r.dp21?'ノード語→共起語':'共起語→ノード語'}</td><td>${Number.isFinite(r.rf)?r.rf+'/'+CR.nd:'-'}</td><td>${f(r.dpv,3)}</td><td>${r.rr}</td><td>${esc(r.band||'なし')}</td></tr>`).join('')}</table></div></section>`;applyLang()}
 async function saveCSV(filename,table){const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};const data='\ufeff'+table.map(r=>r.map(q).join(',')).join('\r\n');
 try{const d=window.claude?.use?await claude.use('downloads'):null;if(d)await d.save({filename,data});else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=filename;a.click()}}catch(e){$('cmsg').textContent='保存されませんでした。'}}
 $('t4').onclick=()=>tab('col');
@@ -318,7 +319,7 @@ function renderList(){if(!LR)return;const x=LR,p=pc;
 const fd=x.E.length;
 $('lres').innerHTML=`<section><h2>共起語リストによるカヴァレッジ</h2><div class="big">${p(x.covTok,x.N)}</div><div>リストの共起(ノード語と共起語の組)に含まれる語の数 ${x.covTok} / ${x.N} 語</div>
 <div class="mu">リストの ${fd} 組のうち、文書に現れた組 ${x.found}(${p(x.found,fd)})、共起の出現回数 ${x.sumO}。リストのノード語が現れた ${x.nodeSeen} 回のうち、リストの共起語を伴った回数 ${x.nodeHit}(${p(x.nodeHit,x.nodeSeen)})。範囲は左${x.Lw}語・右${x.Rw}語。${x.nseq?`<br>連続した並びで照合した表現 ${x.nseq} 件。`:''}${x.multi?`<br>範囲内にすべてある(順不同)で照合した3語以上の表現 ${x.multi} 件。`:''}${x.skipped?`<br>2語に満たない行 ${x.skipped} 件は読み飛ばしました。`:''}</div></section>
-<section><h2>ファイル別</h2><div class="sc"><table><tr><th>ファイル</th><th>語数</th><th>カバーされた語数</th><th>カバー率</th></tr>${R.docs.map((d,i)=>`<tr><td>${esc(d.name)}</td><td>${x.tot[i]}</td><td>${x.cd[i]}</td><td>${p(x.cd[i],x.tot[i])}</td></tr>`).join('')}<tr><td>全体</td><td>${x.N}</td><td>${x.covTok}</td><td>${p(x.covTok,x.N)}</td></tr></table></div></section>
+<section><h2>ファイル別</h2><div class="sc"><table><tr><th>ファイル</th><th>語数</th><th>カバーされた語数</th><th>カバー率</th></tr>${R.docs.slice(0,300).map((d,i)=>`<tr><td>${esc(d.name)}</td><td>${x.tot[i]}</td><td>${x.cd[i]}</td><td>${p(x.cd[i],x.tot[i])}</td></tr>`).join('')}<tr><td>全体</td><td>${x.N}</td><td>${x.covTok}</td><td>${p(x.covTok,x.N)}</td></tr></table></div></section>
 ${x.lv.length>1?`<section><h2>区分別</h2><div class="sc"><table><tr><th>区分</th><th>リストの組数</th><th>文書に現れた組</th><th>割合</th><th>出現回数</th></tr>${x.lv.map(v=>`<tr><td>${esc(v.k)}</td><td>${v.n}</td><td>${v.f}</td><td>${p(v.f,v.n)}</td><td>${v.O}</td></tr>`).join('')}</table></div></section>`:''}
 <section><h2>ノード語別</h2><button data-l="nodes">CSVで出力</button><div class="sc"><table><tr><th>ノード語</th><th>リストの共起語数</th><th>文書に現れた組</th><th>共起の出現回数</th><th>ノード語の頻度</th><th>共起語を伴った割合</th></tr>${[...x.nodes].sort((a,b)=>b.O-a.O).slice(0,1000).map(v=>`<tr><td>${esc(v.k)}</td><td>${v.n}</td><td>${v.f}</td><td>${v.O}</td><td>${v.fn}</td><td>${p(v.hit,v.seen)}</td></tr>`).join('')}</table></div></section>
 <section><h2>組の一覧</h2><button data-l="found">文書に現れた組(CSV)</button> <button data-l="missing">現れなかった組(CSV)</button> <button data-l="all">すべて(CSV)</button><div class="sc"><table><tr><th>ノード語</th><th>共起語</th><th>出現回数</th><th>出現行数</th><th>区分</th></tr>${[...x.E].sort((a,b)=>b.O-a.O).slice(0,1000).map(e=>`<tr><td class="${e.O?'':'no'}">${esc(e.nw)}</td><td class="${e.O?'':'no'}">${esc(e.cw)}</td><td>${e.O}</td><td>${e.R}</td><td>${esc(e.lv)}</td></tr>`).join('')}</table></div></section>`;applyLang()}
