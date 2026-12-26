@@ -92,6 +92,7 @@ DP(分布の偏り、小さいほど均等)|DP (dispersion; lower = more even)
 範囲内にすべてある(順不同)|All within the window (any order)
 連続した並び(語順どおり)|Consecutive sequence (in order)
 追加の語の列(3語以上の表現)|Extra word columns (3+ word expressions)
+語の置き換え(1行に1つ。例: gonna = going to。置き換えた語は、2語として数えます)|Word replacements (one per line, e.g. gonna = going to; counted as two words)
 語彙カヴァレッジ分析|Vocabulary Coverage Analyzer
 設定|Settings
 分析結果|Results

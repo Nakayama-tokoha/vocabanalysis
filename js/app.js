@@ -81,8 +81,8 @@ function table(src){const map=new Map(),heads=new Set(),verbs=new Set();for(cons
 for(const x of f?f.split(','):[]){if(!map.has(x))map.set(x,[]);map.get(x).push(h);if(/ing$/.test(x))verbs.add(h)}}return{map,heads,verbs}}
 const FL=table(window.LISTS?.a),EL=table(window.LISTS?.e);
 // 品詞ごとの活用形だけをまとめる
-const DEM=dict({these:'this',those:'that'}); // 指示詞の複数形
-const AUX=dict();("be:am,is,are,was,were,been,isn't,aren't,wasn't,weren't|have:haven't,hasn't,hadn't|do:don't,doesn't,didn't").split('|').forEach(x=>{const[h,f]=x.split(':');f.split(',').forEach(w=>AUX[w]=h)});
+const DEM=dict({these:'this',those:'that',an:'a'}); // 指示詞の複数形
+const AUX=dict();("be:am,is,are,was,were,been,isn't,aren't,wasn't,weren't|have:haven't,hasn't,hadn't|do:don't,doesn't,didn't|can:can't,cannot|could:couldn't|will:won't|would:wouldn't|shall:shan't|should:shouldn't|must:mustn't|might:mightn't|need:needn't").split('|').forEach(x=>{const[h,f]=x.split(':');f.split(',').forEach(w=>AUX[w]=h)});
 function lemmaOf(w,pos){if(G[w])return G[w];if(AUX[w])return AUX[w];if(DEM[w])return DEM[w];if(PRON[w])return PRON[w];if(KEEP.has(w))return w;
 const c=EL.map.get(w);
 if(pos=='Verb'){if(c)return c.find(h=>h===plural(w))||c.find(h=>EL.verbs.has(h))||c[0];if(EL.heads.has(w))return w;if(IRR[w]&&!PL[w]&&!/^(better|best|worse|worst)$/.test(w))return IRR[w];const p=plural(w);return p!==w?p:/(ing|ed)$/.test(w)?base(w):w}
@@ -95,7 +95,8 @@ if(IRR[w])return IRR[w]; // be 動詞などの不規則形はリストより優�
 if(FL.map.has(w))return FL.map.get(w)[0];if(FL.heads.has(w))return w;
 if(pos=='Adjective'||pos=='Adverb'){const l=lemmaOf(w,pos);if(l!==w)return l}
 const p=plural(w);if(KEEP.has(p))return p;return IRR[p]||(/(ing|ed)$/.test(p)?base(p):p)}
-function expand(w){if($('con').value=='1')return[/'s$/.test(w)&&!/^(it|he|she|that|what|there|here|who|where|how|let)'s$/.test(w)?w.slice(0,-2):w];
+let REPL=Object.create(null); // 語の置き換え(gonna → going to など)
+function expand(w){if(REPL[w])return REPL[w];if($('con').value=='1')return[/'s$/.test(w)&&!/^(it|he|she|that|what|there|here|who|where|how|let)'s$/.test(w)?w.slice(0,-2):w];
 const S=dict({"can't":['can','not'],"won't":['will','not'],"shan't":['shall','not'],"let's":['let','us']});if(S[w])return S[w];let m;
 if(m=w.match(/^(.+)n't$/))return[m[1],'not'];
 if(m=w.match(/^(.+)'(m|re|ve|ll|d)$/))return[m[1],{m:'am',re:'are',ve:'have',ll:'will',d:'would'}[m[2]]];
@@ -131,6 +132,7 @@ const rows=[],starts=[];let end0=0;const docs=parts.map(f=>{const a=end0;for(con
 const text=end0<=4e6?rows.join('\n'):null;
 const phr=[...$('mw').value.split('\n'),...L.map(x=>x.w)].map(x=>low(x).split(/\s+/)).filter(x=>x.length>1).sort((a,b)=>b.length-a.length);
 const ex=new Set($('ex').value.split(/[,\n]+/).map(low).filter(Boolean));
+REPL=dict();for(const l of $('repl').value.split('\n')){const[x,y]=l.split(/[=＝→]/);if(y&&x.trim()&&y.trim())REPL[low(x)]=low(y).split(/\s+/).filter(Boolean)}
 G=dict();$('grp').value.split('\n').forEach(l=>{const[h,m]=l.split(/[:：]/);if(m)[h,...m.split(/[,、]/)].forEach(x=>G[low(x)]=low(h))});
 const LT=L.flatMap(x=>(x.w.includes(' ')?[x.w]:expand(x.w)).map(w=>({...x,w})));
 const prop=$('prop').checked,numOK=$('num').checked,needTag=(unit=='lemma'||unit=='flemma'||!prop)&&!!window.nlp&&!!text,tagged=needTag&&(unit=='lemma'||unit=='flemma');
