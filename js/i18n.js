@@ -93,6 +93,46 @@ DP(分布の偏り、小さいほど均等)|DP (dispersion; lower = more even)
 連続した並び(語順どおり)|Consecutive sequence (in order)
 追加の語の列(3語以上の表現)|Extra word columns (3+ word expressions)
 語の置き換え(1行に1つ。例: gonna = going to、mum = mom。右側の語数で数えます)|Word replacements (one per line, e.g. gonna = going to, mum = mom; counted by the number of words on the right)
+共起語検索|Collocation search
+コーパス1だけでも使えます(分析タブで「分析する」を実行する必要はありません)。縮約形・数字・除外語・語の置き換え・グループの手動指定は、設定タブの内容を使います。|Works with Corpus 1 alone (no need to run Analyze first). Contractions, numbers, exclusions, replacements and manual groups follow the Settings tab.
+検索対象のコーパス:|Corpus to search:
+このタブで選ぶファイル|File chosen in this tab
+数え方|Counting unit
+token / type(表層形)|token / type (surface form)
+範囲 左|Window left
+語(同じセルの中だけ)|words (within the same cell only)
+ノード語(改行かカンマ区切り。空欄なら、すべての語をノード語にします)|Node words (comma or newline; blank = all words)
+ノード語の最小頻度|Min. node frequency
+(ノード語を指定しないときは、大きくしてください)|(raise this when no node words are given)
+ノード語の品詞(選ばなければ指定なし):|Node POS (none selected = any):
+共起語の品詞(選ばなければ指定なし):|Collocate POS (none selected = any):
+動詞|Verb
+名詞|Noun
+形容詞|Adjective
+副詞|Adverb
+代名詞|Pronoun
+限定詞|Determiner
+前置詞|Preposition
+接続詞|Conjunction
+その他|Other
+分布の単位:|Dispersion parts:
+区分の列の値ごと|By category column value
+行(セル)ごと|By row (cell)
+等分|Equal parts
+等分の数|Number of parts
+(分布の指標は、この単位ごとの出現で計算します。200を超えると、続く区切りをまとめます)|(dispersion measures use occurrences per part; above 200 parts, neighbours are merged)
+抽出条件(すべてを満たす組だけ表示):|Filters (only pairs meeting all are shown):
+(条件なし)|(no condition)
+方向性: ノード語が共起語を引き寄せる組だけ(ΔP(共起語|ノード語) ≥ ΔP(ノード語|共起語))|Directionality: only pairs where the node attracts the collocate (ΔP(collocate|node) ≥ ΔP(node|collocate))
+品詞の指定は、約400万文字までのコーパスで使えます。|POS filters work for corpora up to about 4 million characters.
+共起語を検索|Search collocates
+共起語検索の結果|Collocation search results
+本文の列|Text column
+共起頻度|Co-frequency
+オッズ比|Odds ratio
+出現した区切り|Parts with the pair
+ノード品詞|Node POS
+共起語品詞|Collocate POS
 語彙カヴァレッジ分析|Vocabulary Coverage Analyzer
 設定|Settings
 分析結果|Results

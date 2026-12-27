@@ -188,7 +188,7 @@ return`<section><h2>${title}</h2><div class="sc"><table><tr><th>ファイル</th
 function fileTables(){const{bands,groups}=R;return`<section><h2>ファイル別と全体</h2>${R.docs.length>300?'<div class="mu">ファイルが多いため、表示は先頭300件と全体です。全件は「ファイル別の結果」のCSVで出力できます。</div>':''}<div class="sc"><table><tr>${HEAD.map(x=>`<th>${x}</th>`).join('')}</tr>${(()=>{const sm=summary();return sm.length>301?[...sm.slice(0,300),sm[sm.length-1]]:sm})().map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div></section>`
 +matrix('ファイル別のバンドtoken率',bands.map(b=>b.n),(d,k)=>d.band[k],k=>bands.find(b=>b.n==k).tok)
 +groups.map((g,i)=>matrix(`ファイル別のtoken率:${esc(g.name)}`,g.rows.map(x=>x.v),(d,k)=>d.col[i][k],k=>g.rows.find(x=>x.v==k).tok)).join('')}
-function tab(r){$('set').hidden=!!r;$('res').hidden=r!==true;$('chk').hidden=r!=='chk';$('colp').hidden=r!=='col';$('t1').className=r?'':'on';$('t2').className=r===true?'on':'';$('t3').className=r==='chk'?'on':'';$('t4').className=r==='col'?'on':''}
+function tab(r){$('set').hidden=!!r;$('res').hidden=r!==true;$('chk').hidden=r!=='chk';$('colp').hidden=r!=='col';$('csp').hidden=r!=='cs';$('t1').className=r?'':'on';$('t2').className=r===true?'on':'';$('t3').className=r==='chk'?'on':'';$('t4').className=r==='col'?'on':'';$('t5').className=r==='cs'?'on':''}
 // 判定の確認: どの語形がどの規則・リストでまとめられたか
 function why(w,pos,unit){if(unit=='token'||unit=='type')return'表層形';if(G[w])return'手動指定';
 if(unit!='family'){if(AUX[w])return'助動詞・縮約形の規則'}
@@ -327,3 +327,88 @@ $('lrun').onclick=()=>{$('lmsg').textContent='分析中…(大きなファイル
 $('lres').onclick=e=>{const t=e.target.dataset.l;if(!t||!LR)return;
 if(t=='nodes')saveCSV('list_by_node.csv',[['node','listed collocates','pairs found','pair occurrences','node frequency','node occurrences with a listed collocate','share'],...LR.nodes.map(v=>[v.k,v.n,v.f,v.O,v.fn,v.hit,v.seen?v.hit/v.seen:0])]);
 else saveCSV(t+'_pairs.csv',[['node','collocate','occurrences','rows with pair','level','found'],...LR.E.filter(e=>t=='all'||(t=='found')==(e.O>0)).map(e=>[e.nw,e.cw,e.O,e.R,e.lv,e.O>0?'yes':'no'])])};
+
+
+// ---- 共起語検索: ノード語の共起語を、統計指標(logDice, ΔP, MI, 分布の指標など)で検索する ----
+const CSPOS=['Verb','Noun','Adjective','Adverb','Pronoun','Determiner','Preposition','Conjunction','Other'];
+const CSJ={Verb:'動詞',Noun:'名詞',Adjective:'形容詞',Adverb:'副詞',Pronoun:'代名詞',Determiner:'限定詞',Preposition:'前置詞',Conjunction:'接続詞',Other:'その他'};
+const CSCOLS=[['node','ノード語'],['npos','ノード品詞'],['coll','共起語'],['cpos','共起語品詞'],['O','共起頻度'],['fn','ノード語の頻度'],['fc','共起語の頻度'],['ld','logDice'],['mi','MI'],['mi3','MI3'],['t','t値'],['ll','LL'],['or','オッズ比'],['dp12','ΔP(共起語|ノード語)'],['dp21','ΔP(ノード語|共起語)'],['dir','方向'],['rng','出現した区切り'],['jd',"Juilland's D"],['dp','DP'],['dpn','DPnorm'],['d2',"Carroll's D2"],['rs',"Rosengren's S"],['rr','出現行数']];
+const CSNUM=CSCOLS.filter(c=>!['node','npos','coll','cpos','dir'].includes(c[0]));
+$('csnpos').innerHTML=CSPOS.map(p=>`<label><input type="checkbox" value="${p}"> ${CSJ[p]}</label>`).join('');
+$('cscpos').innerHTML=CSPOS.map(p=>`<label><input type="checkbox" value="${p}"> ${CSJ[p]}</label>`).join('');
+$('csfilters').innerHTML=[0,1,2,3].map(i=>`<div><select id="csfm${i}"><option value="">(条件なし)</option>${CSNUM.map(c=>`<option value="${c[0]}">${c[1]}</option>`).join('')}</select> <select id="csfo${i}"><option>≥</option><option>≤</option></select> <input id="csfv${i}" type="number" step="any" style="width:90px"></div>`).join('');
+$('csfm0').value='O';$('csfv0').value=1;$('csfm1').value='ld';$('csfv1').value=5;$('csfm1').value='';$('csfv1').value='';
+$('t5').onclick=()=>tab('cs');
+$('f4').onchange=async e=>{const f=e.target.files[0],o=$('o4');delete files[4];CS=null;$('csres').innerHTML='';if(!f)return;
+try{const buf=await f.arrayBuffer();
+if(/\.txt$/i.test(f.name)){files[4]={name:f.name,parts:()=>[{name:f.name,rows:[dec(buf)]}]};o.textContent='読み込みました';return}
+const wb=/\.csv$/i.test(f.name)?csvBook(dec(buf)):XLSX.read(buf);
+o.innerHTML=`<label>シート <select id="s4">${wb.SheetNames.map(s=>`<option>${esc(s)}</option>`).join('')}</select></label><label><input type="checkbox" id="h4" checked> 1行目は見出し</label><label>本文の列 <select id="c4"></select></label><label>区分の列(任意) <select id="g4"></select></label>`;
+const grid=()=>gridOf(wb,$('s4').value),cols=()=>{const r=grid(),len=maxLen(r),op=Array.from({length:len},(_,i)=>`<option value="${i}">${esc($('h4').checked&&r[0]?.[i]||'列'+(i+1))}</option>`).join('');$('c4').innerHTML='<option value="-1">すべての列</option>'+op;$('g4').innerHTML='<option value="-1">なし</option>'+op;applyLang()};
+$('s4').onchange=$('h4').onchange=()=>{CS=null;cols()};cols();
+files[4]={name:f.name,parts(){const c=+$('c4').value,g=+$('g4').value,rs=grid().slice($('h4').checked?1:0),cell=r=>c<0?r.join(' '):String(r[c]??'');
+if(g<0)return[{name:f.name,rows:rs.map(cell)}];const m=new Map();for(const r of rs){const v=String(r[g]??'').trim()||'(空)';if(!m.has(v))m.set(v,[]);m.get(v).push(cell(r))}return[...m].map(([v,a])=>({name:`${f.name} [${v}]`,rows:a}))}}}catch(x){o.textContent='読み込めませんでした。('+(x?.message||x)+')'}};
+function csParts(){const m=document.querySelector('input[name=cssrc]:checked').value;
+if(m=='own'){if(!files[4])throw'このタブで検索対象のファイルを選ぶか、コーパス1・2を選んでください。';return files[4].parts()}
+if(m=='c2'){if(!files[2])throw'コーパス2が読み込まれていません。';return files[2].list.flatMap(f=>f.parts?f.parts():[{name:f.name,rows:[f.text]}])}
+if(!files[1])throw'コーパス1が読み込まれていません。';return[{name:'コーパス1',rows:files[1].wb?sheetRows(1).map(r=>String(r[+$('c1').value]??'')):[files[1].text]}]}
+function csStem(unit){return(w,pos)=>unit=='family'?(PRON[w]||PFAM[w]||DEM[w]||(KEEP.has(w)?w:family(FL.map.get(w)?.[0]||w))):unit=='lemma'?lemmaOf(w,pos):unit=='flemma'?flemmaOf(w,pos):w}
+let CS=null,CSSORT=['ld',-1];
+function csearch(){const parts=csParts(),unit=$('csunit').value,Lw=+$('csl').value,Rw=+$('csr').value,S=Lw+Rw,numOK=$('num').checked;
+const nposSel=[...document.querySelectorAll('#csnpos input:checked')].map(x=>x.value),cposSel=[...document.querySelectorAll('#cscpos input:checked')].map(x=>x.value),posMode=nposSel.length>0||cposSel.length>0;
+const V0=V,G0=G;REPL=dict();for(const l of $('repl').value.split('\n')){const[x,y]=l.split(/[=＝→]/);if(y&&x.trim()&&y.trim())REPL[low(x)]=low(y).split(/\s+/).filter(Boolean)}
+G=dict();$('grp').value.split('\n').forEach(l=>{const[h,m]=l.split(/[:：]/);if(m)[h,...m.split(/[,、]/)].forEach(x=>G[low(x)]=low(h))});
+try{const ex=new Set($('ex').value.split(/[,\n]+/).map(low).filter(Boolean)),stemU=csStem(unit);
+// 1. 全文を語のID列にする(セルの前に -1 を置き、範囲がセルをまたがないようにする)
+const rows=[],rowPart=[];parts.forEach((p,i)=>{for(const r of p.rows){rows.push(r);rowPart.push(i)}});
+let ids=new Int32Array(1<<20),n=0;const push=x=>{if(n===ids.length){const g=new Int32Array(n*2);g.set(ids);ids=g}ids[n++]=x},keys=[],kvid=new Map(),keyId=k=>{let i=kvid.get(k);if(i===undefined){i=keys.length;kvid.set(k,i);keys.push(k)}return i};
+const bad=w=>ex.has(w)||(!numOK&&/^\d/.test(w));
+if(posMode){const text=rows.join('\n');if(text.length>4e6||!window.nlp)throw'品詞の指定は、約400万文字までのコーパスで使えます。品詞の指定を外してください。';
+const starts=[];let e0=0;for(const r of rows){starts.push(e0);e0+=r.length+1}
+const T=[];scan(text,[],(w,a,b)=>T.push({w,a,b}));T.k=0;tag(text,T);V=new Set(T.map(t=>t.w));
+let ri=-1,nextStart=-1;for(const t of T){while(ri+1<rows.length&&starts[ri+1]<=t.a){ri++;push(-1)}if(bad(t.w))continue;let p=t.pos||'Other';if(PRON[t.w]||PFAM[t.w])p='Pronoun';if(/^(this|these|that|those)$/.test(t.w)&&/^(Pronoun|Determiner)$/.test(p))p='Determiner';if(!CSPOS.includes(p))p='Other';push(keyId(stemU(t.w,p)+'|'+p))}
+while(ri+1<rows.length){ri++;push(-1)}}
+else{const fv=new Map(),forms=[],EC=new Map();for(const r of rows){push(-1);scan(r,[],w=>{if(bad(w))return;let i=fv.get(w);if(i===undefined){i=forms.length;fv.set(w,i);forms.push(w)}push(i)},EC)}
+V=new Set(forms);const fmap=new Int32Array(forms.length);forms.forEach((w,i)=>fmap[i]=keyId(stemU(w,'')));for(let i=0;i<n;i++)if(ids[i]>=0)ids[i]=fmap[ids[i]]}
+const Vn=keys.length,fk=new Int32Array(Vn);let N=0;for(let i=0;i<n;i++)if(ids[i]>=0){fk[ids[i]]++;N++}
+if(!N)throw'語が見つかりませんでした。設定を確認してください。';
+// 2. 分布の単位(区切り)
+const mode=$('csparts').value;let nd,partOfRow=null;const K=Math.max(2,+$('csk').value||10);
+if(mode=='equal')nd=K;else{const raw=mode=='row'?rows.map((_,i)=>i):rowPart,cnt=mode=='row'?rows.length:parts.length;nd=Math.min(cnt,200);partOfRow=Int32Array.from(raw,x=>cnt>200?Math.floor(x*200/cnt):x)}
+const partTok=new Array(nd).fill(0);{let row=-1,k=0;for(let i=0;i<n;i++){if(ids[i]<0){row++;continue}partTok[partOfRow?partOfRow[row]:Math.min(nd-1,Math.floor(k*nd/N))]++;k++}}
+// 3. ノード語と共起語の候補
+const posOf=i=>keys[i].slice(keys[i].lastIndexOf('|')+1),stemOf=i=>posMode?keys[i].slice(0,keys[i].lastIndexOf('|')):keys[i];
+const nodeTxt=$('csnode').value.split(/[,、\n]+/).map(low).filter(Boolean),nmin=Math.max(1,+$('csnmin').value||1);
+let nodeIds=[];if(nodeTxt.length){const want=new Set(nodeTxt.map(w=>stemU(w,'')));for(let i=0;i<Vn;i++)if(want.has(stemOf(i)))nodeIds.push(i)}else for(let i=0;i<Vn;i++)nodeIds.push(i);
+nodeIds=nodeIds.filter(i=>fk[i]>=nmin&&(!nposSel.length||nposSel.includes(posOf(i))));
+const collOk=new Uint8Array(Vn);for(let i=0;i<Vn;i++)collOk[i]=!cposSel.length||cposSel.includes(posOf(i))?1:0;
+const flt=[0,1,2,3].map(i=>({m:$('csfm'+i).value,o:$('csfo'+i).value,v:$('csfv'+i).value})).filter(f=>f.m&&f.v!=='').map(f=>({m:f.m,ge:f.o=='≥',v:+f.v})),dirOnly=$('csdir').checked;
+// 4. ノード語を数語ずつ走査して共起を数える
+const out=[],slotOf=new Int32Array(Vn).fill(-1),lg=Math.log2,llf=(x,e)=>x>0&&e>0?x*Math.log(x/e):0,budget=Math.max(2e4,15e7/(nd*8+120));let capped=false;
+for(let s0=0;s0<nodeIds.length&&!capped;){const batch=[];let cost=0;while(s0<nodeIds.length&&(batch.length<1||cost<budget)){const id=nodeIds[s0++];batch.push(id);cost+=Math.min(fk[id]*S,Vn)}
+const P=batch.map((id,i)=>{slotOf[id]=i;return{id,m:new Map(),O:[],R:[],L:[],K:[],D:[]}});
+for(let i=0,row=-1,k=0;i<n;i++){const id=ids[i];if(id<0){row++;continue}const kk=k++,sl=slotOf[id];if(sl<0)continue;const p=P[sl],pt=partOfRow?partOfRow[row]:Math.min(nd-1,Math.floor(kk*nd/N));
+const hit=c=>{if(!collOk[c])return;let x=p.m.get(c);if(x===undefined){x=p.O.length;p.m.set(c,x);p.O.push(0);p.R.push(0);p.L.push(-1);p.K.push(c);if(nd>1)for(let q=0;q<nd;q++)p.D.push(0)}p.O[x]++;if(p.L[x]!==row){p.L[x]=row;p.R[x]++}if(nd>1)p.D[x*nd+pt]++};
+for(let j=i-1,e=Math.max(0,i-Lw);j>=e&&ids[j]>=0;j--)hit(ids[j]);for(let j=i+1,e=Math.min(n-1,i+Rw);j<=e&&ids[j]>=0;j++)hit(ids[j])}
+for(const p of P){slotOf[p.id]=-1;const fn=fk[p.id];
+for(let x=0;x<p.K.length;x++){const O=p.O[x],c=p.K[x],fc=fk[c],a=O,b=Math.max(0,fn*S-O),cc=Math.max(0,fc-O),d=Math.max(0,N-a-b-cc),t=a+b+cc+d,r1=a+b,r2=cc+d,c1=a+cc,c2=b+d,E=fn*S*fc/N;
+const dp12=a/(a+b)-cc/(cc+d),dp21=a/(a+cc)-b/(b+d);
+const r={node:stemOf(p.id),npos:posMode?posOf(p.id):'',coll:stemOf(c),cpos:posMode?posOf(c):'',O,fn,fc,ld:14+lg(2*O/(fn+fc)),mi:lg(O/E),mi3:lg(O*O*O/E),t:(O-E)/Math.sqrt(O),
+ll:2*(llf(a,r1*c1/t)+llf(b,r1*c2/t)+llf(cc,r2*c1/t)+llf(d,r2*c2/t)),or:((a+.5)*(d+.5))/((b+.5)*(cc+.5)),dp12,dp21,dir:dp12>=dp21?'ノード語→共起語':'共起語→ノード語',rr:p.R[x],rng:NaN,jd:NaN,dp:NaN,dpn:NaN,d2:NaN,rs:NaN};
+let ok=!(dirOnly&&dp12<dp21);
+if(ok&&nd>1){const f=[],v=[],rt=[];let rg=0,sRt=0,mv=1;for(let q=0;q<nd;q++){const fq=p.D[x*nd+q],vq=partTok[q]/N;f.push(fq);v.push(vq);const rq=partTok[q]?fq/partTok[q]:0;rt.push(rq);sRt+=rq;if(fq>0)rg++;mv=Math.min(mv,vq)}
+let dsum=0,sq=0,rs=0;for(let q=0;q<nd;q++){dsum+=Math.abs(f[q]/O-v[q]);rs+=Math.sqrt(v[q]*f[q])}
+const mu=sRt/nd;for(const q of rt)sq+=(q-mu)*(q-mu);const sd=Math.sqrt(sq/nd);let H=0;if(sRt>0)for(const q of rt){const pq=q/sRt;if(pq>0)H-=pq*lg(pq)}
+r.rng=rg;r.dp=dsum/2;r.dpn=mv<1?r.dp/(1-mv):NaN;r.jd=mu>0?1-(sd/mu)/Math.sqrt(nd-1):NaN;r.d2=H/lg(nd);r.rs=rs*rs/O}
+if(ok)for(const f of flt){const val=r[f.m];if(!(f.ge?val>=f.v:val<=f.v)){ok=false;break}}
+if(ok)out.push(r)}}
+if(out.length>3e5)capped=true}
+CS={rows:out,N,nd,Lw,Rw,unit,posMode,nodes:nodeIds.length,capped,mode,partNames:parts.map(p=>p.name)};CSSORT=['ld',-1];renderCS()}finally{V=V0;G=G0}}
+function renderCS(){if(!CS)return;const cols=CSCOLS.filter(c=>CS.posMode||!['npos','cpos'].includes(c[0])),[k,dir]=CSSORT,txt=['node','npos','coll','cpos','dir'].includes(k),
+rows=[...CS.rows].sort((a,b)=>{const x=a[k],y=b[k];if(txt)return(x<y?-1:x>y?1:0)*dir;const nx=Number.isFinite(x),ny=Number.isFinite(y);return nx&&ny?dir<0?y-x:x-y:nx?-1:ny?1:0});
+const f=x=>typeof x=='number'?(Number.isFinite(x)?(Number.isInteger(x)?x:x.toFixed(3)):'-'):esc(x);
+$('csres').innerHTML=`<section><h2>共起語検索の結果</h2><div class="mu">${CS.rows.length} 組(${CS.nodes} 語のノード語、全体 ${CS.N} 語、範囲 左${CS.Lw}語・右${CS.Rw}語、分布の区切り ${CS.nd} 個)。列の見出しをクリックすると並べ替えます。${CS.capped?'<br>組が多すぎるため途中で打ち切りました。条件を厳しくしてください。':''}${CS.nd<2?'<br>区切りが1つのため、分布の指標は出ません。':''}</div>
+<button id="csexp">CSVで出力</button><div class="sc"><table><tr>${cols.map(c=>`<th data-s="${c[0]}" style="cursor:pointer">${c[1]}${k==c[0]?(dir>0?' ▲':' ▼'):''}</th>`).join('')}</tr>${rows.slice(0,1000).map(r=>`<tr>${cols.map(c=>`<td style="${['node','coll','npos','cpos','dir'].includes(c[0])?'text-align:left':''}">${f(r[c[0]])}</td>`).join('')}</tr>`).join('')}</table></div>${rows.length>1000?'<div class="mu">先頭1000件を表示しています。全件はCSVで出力できます。</div>':''}</section>`;applyLang()}
+$('csrun').onclick=()=>{$('csmsg').textContent='分析中…(大きなファイルは1分ほどかかります)';setTimeout(()=>{try{csearch();$('csmsg').textContent=''}catch(e){$('csmsg').textContent=typeof e=='string'?e:'分析できませんでした:'+e.message}},30)};
+$('csres').onclick=e=>{const s=e.target.dataset?.s;if(s&&CS){CSSORT=[s,CSSORT[0]==s?-CSSORT[1]:(['node','npos','coll','cpos','dir'].includes(s)?1:-1)];renderCS();return}
+if(e.target.id=='csexp'&&CS){const cols=CSCOLS.filter(c=>CS.posMode||!['npos','cpos'].includes(c[0]));saveCSV('collocation_search.csv',[cols.map(c=>c[1]),...CS.rows.map(r=>cols.map(c=>r[c[0]]))])}};
