@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="css/style.css"></head><body>
 <h1>語彙カヴァレッジ分析</h1><p><button id="lang">English</button></p>
 <div class="wrap"><main>
-<p><button id="t1" class="on">設定</button> <button id="t2">分析結果</button> <button id="t3">判定の確認</button> <button id="t4">共起語</button></p>
+<p><button id="t1" class="on">設定</button> <button id="t2">分析結果</button> <button id="t3">判定の確認</button> <button id="t4">共起語</button> <button id="t5">共起語検索</button></p>
 <div id="set">
 <section><h2>コーパス1:ワードリスト</h2><input type="file" id="f1" accept=".csv,.xlsx,.txt"><div id="o1"></div>
 <p><label>バンドの幅 <input id="size" type="number" min="0" value="500" style="width:90px">語(0で分けない)</label><label>名称 <input id="name" value="Level {n}" style="width:130px"></label></p>
@@ -28,6 +28,21 @@ gotta = got to</textarea></p>
 </div>
 <div id="res" hidden><section>まだ結果はありません。設定タブで2つのファイルを選び「分析する」を押してください。</section></div>
 <div id="chk" hidden></div>
+<div id="csp" hidden><section><h2>共起語検索</h2>
+<div class="mu">コーパス1だけでも使えます(分析タブで「分析する」を実行する必要はありません)。縮約形・数字・除外語・語の置き換え・グループの手動指定は、設定タブの内容を使います。</div>
+<p>検索対象のコーパス: <label><input type="radio" name="cssrc" value="own" checked> このタブで選ぶファイル</label> <label><input type="radio" name="cssrc" value="c1"> コーパス1</label> <label><input type="radio" name="cssrc" value="c2"> コーパス2</label></p>
+<input type="file" id="f4" accept=".csv,.xlsx,.txt"><div id="o4"></div>
+<p><label>数え方 <select id="csunit"><option value="token">token / type(表層形)</option><option value="lemma">lemma</option><option value="flemma">flemma</option><option value="family">word family</option></select></label>
+<label>範囲 左 <input id="csl" type="number" min="0" value="5" style="width:60px"> 右 <input id="csr" type="number" min="0" value="5" style="width:60px"> 語(同じセルの中だけ)</label></p>
+<p>ノード語(改行かカンマ区切り。空欄なら、すべての語をノード語にします)<textarea id="csnode"></textarea></p>
+<p>ノード語の最小頻度 <input id="csnmin" type="number" min="1" value="1" style="width:70px"> <span class="mu">(ノード語を指定しないときは、大きくしてください)</span></p>
+<div>ノード語の品詞(選ばなければ指定なし): <span id="csnpos"></span></div>
+<div>共起語の品詞(選ばなければ指定なし): <span id="cscpos"></span></div>
+<p>分布の単位: <select id="csparts"><option value="group">区分の列の値ごと</option><option value="row">行(セル)ごと</option><option value="equal">等分</option></select> <label>等分の数 <input id="csk" type="number" min="2" value="10" style="width:60px"></label> <span class="mu">(分布の指標は、この単位ごとの出現で計算します。200を超えると、続く区切りをまとめます)</span></p>
+<div>抽出条件(すべてを満たす組だけ表示): <span id="csfilters"></span></div>
+<p><label><input type="checkbox" id="csdir"> 方向性: ノード語が共起語を引き寄せる組だけ(ΔP(共起語|ノード語) ≥ ΔP(ノード語|共起語))</label></p>
+<div class="mu">品詞の指定は、約400万文字までのコーパスで使えます。</div>
+<button id="csrun">共起語を検索</button> <span id="csmsg" class="no"></span></section><div id="csres"></div></div>
 <div id="colp" hidden><section><h2>共起語の範囲</h2><label>左 <input id="cl" type="number" min="0" value="5" style="width:60px"> 語 右 <input id="cr" type="number" min="0" value="5" style="width:60px"> 語</label>
 <div class="mu">以下の2つの分析に共通です。分析タブで「分析する」を実行したあとに使います。単位・除外語・数字・固有名詞の設定は分析と同じです。</div></section>
 <section><h2>共起語リストによるカヴァレッジ</h2><input type="file" id="f3" accept=".csv,.xlsx,.txt"><div id="o3"></div>
